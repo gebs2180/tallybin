@@ -1,5 +1,5 @@
 /** App identity. `npm run new-app` rewrites these values. */
 export const site = {
-  name: "App Template",
-  description: "A starting point for small apps on Cloudflare Workers.",
+  name: "Tallybin",
+  description: "A ledger of the product professional organizers buy for each client: receipts, cards and returns.",
 } as const;
