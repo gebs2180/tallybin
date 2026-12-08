@@ -1,6 +1,6 @@
 # Deploying and tearing down the preview
 
-A runbook for the first deploy of this app's `preview` environment to **https://template.autoshed.app**, and for
+A runbook for the first deploy of this app's `preview` environment to **https://tallybin.autoshed.app**, and for
 removing it again, from Windows PowerShell in the repository root. `npm run new-app` rewrites the names and the
 host in this file (see "Start a new app" in [CLAUDE.md](../CLAUDE.md)).
 
@@ -18,7 +18,7 @@ AAAA `100::`, DNSSEC, Full (strict) TLS), a deploy API token for that account, a
 
 - Node 24 and `npm.cmd ci` done; `main` checked out and up to date (`git switch main; git pull`).
 - Your shell is in this app's folder. Every command below acts on the app whose `wrangler.jsonc` is there.
-- `wrangler.jsonc` `env.preview` already serves `template.autoshed.app` as a Workers Custom Domain. On deploy,
+- `wrangler.jsonc` `env.preview` already serves `tallybin.autoshed.app` as a Workers Custom Domain. On deploy,
   Cloudflare creates an explicit DNS record and a certificate for that host. The explicit record is more
   specific than the wildcard `*` record, so it takes over this one host and the wildcard keeps serving the rest.
   The only conflict Cloudflare documents is an existing **CNAME** for the same host. If one exists, delete it first.
@@ -53,7 +53,7 @@ authentication error on the domain, the token is missing a permission for Custom
 ## 2. Create the preview database (Zach)
 
 ```powershell
-npx.cmd wrangler d1 create app-template-preview --config wrangler.jsonc
+npx.cmd wrangler d1 create tallybin-preview --config wrangler.jsonc
 ```
 
 If Wrangler offers to add the database to the config, answer **No**. The printed `database_id` (a UUID, not a
@@ -70,6 +70,19 @@ npm.cmd run db:migrate:preview
 This runs `wrangler d1 migrations apply DB --remote --env preview --config wrangler.jsonc` and asks before it
 applies anything. Check that it lists every file in `migrations/`, then confirm.
 
+## Landing page phase: the short path
+
+While the app is a landing page and waitlist, checkout and public sign-up are off, so Stripe and Resend aren't
+needed: skip steps 4 and 5 and use the stand-ins under "Without Stripe or Resend" in step 6. Do steps 1 to 3,
+then 3a, 6 (including its two extra secrets), 7, 7a and 8.
+
+## 3a. Turnstile widget (Zach)
+
+In the Cloudflare dashboard (lab account > **Turnstile > Add widget**): hostname `tallybin.autoshed.app`, mode
+**Managed**. The **site key** is public: it goes into `TURNSTILE_SITE_KEY` in `env.preview.vars` in
+`wrangler.jsonc`, through a small PR together with the database id. The **secret key** goes only into
+`wrangler secret put` in step 6.
+
 ## 4. Stripe: webhook endpoint (Zach, test mode)
 
 In the **Autoshed** Stripe account, switch to **test mode** (or the test sandbox). Then go to
@@ -84,7 +97,7 @@ In the **Autoshed** Stripe account, switch to **test mode** (or the test sandbox
   - `charge.refunded` (a full refund revokes the purchase)
   - `charge.dispute.closed` (a lost dispute revokes the purchase)
 - Destination type: **Webhook endpoint**.
-- Endpoint URL: `https://template.autoshed.app/api/stripe/webhook`.
+- Endpoint URL: `https://tallybin.autoshed.app/api/stripe/webhook`.
 
 When it's created, open the destination and reveal its **Signing secret** (`whsec_...`). That value goes into
 `STRIPE_WEBHOOK_SECRET` in step 6, nowhere else. For a deployed environment the webhook secret always comes from
@@ -129,7 +142,7 @@ required, so nobody could confirm an account.
 4. **API Keys > Create API key**: permission **Sending access**, domain `autoshed.app`. Resend shows the key
    (`re_...`) once. It goes into `RESEND_API_KEY` in step 6, nowhere else.
 
-The preview sends as `App Template <noreply@autoshed.app>` (`EMAIL_FROM` in `wrangler.jsonc`).
+The preview sends as `Tallybin <noreply@autoshed.app>` (`EMAIL_FROM` in `wrangler.jsonc`).
 
 If verification is slow: until the domain is verified, Resend only sends from `onboarding@resend.dev`, and only to
 the Resend account owner's own address. You can still deploy and run the smoke test. Sign-up emails will fail
@@ -138,7 +151,7 @@ until the domain is verified.
 ## 6. Set the preview secrets (Zach)
 
 Wrangler asks for each value and doesn't echo it. If the Worker doesn't exist yet, Wrangler offers to create it:
-answer yes. The Worker is called `app-template-preview`.
+answer yes. The Worker is called `tallybin-preview`.
 
 `BETTER_AUTH_SECRET` is a fresh random value, generated and piped in without being shown:
 
@@ -164,7 +177,20 @@ The Resend sending key from step 5 (`re_...`):
 npx.cmd wrangler secret put RESEND_API_KEY --config wrangler.jsonc --env preview
 ```
 
-Check that all four are set (this prints names only, read-only):
+The Turnstile secret key from step 3a:
+
+```powershell
+npx.cmd wrangler secret put TURNSTILE_SECRET_KEY --config wrangler.jsonc --env preview
+```
+
+Who may open `/admin`: your address (comma-separated for more than one). It is a secret only to keep it out of this
+public repository:
+
+```powershell
+npx.cmd wrangler secret put ADMIN_EMAILS --config wrangler.jsonc --env preview
+```
+
+Check that all six are set (this prints names only, read-only):
 
 ```powershell
 npx.cmd wrangler secret list --config wrangler.jsonc --env preview
@@ -203,15 +229,27 @@ preview on old code after a merge, Zach, 2026-12-05.) For an emergency deploy of
 `$env:DEPLOY_ANY_COMMIT = "1"` for that one command, or use a rollback (step 10).
 
 It then builds with `CLOUDFLARE_ENV=preview` and runs `wrangler deploy`. The first deploy also creates the Custom
-Domain `template.autoshed.app` (DNS record and certificate), which can take a minute or two. The output ends with
-the version id and `template.autoshed.app (custom domain)`.
+Domain `tallybin.autoshed.app` (DNS record and certificate), which can take a minute or two. The output ends with
+the version id and `tallybin.autoshed.app (custom domain)`.
 
 Every later deploy: pull `main`, run step 3 if `migrations/` changed, then this step and the smoke test.
+
+## 7a. Create your admin account (Zach)
+
+Public sign-up is off, so this writes the account straight into the database. It asks for your address (the one in
+`ADMIN_EMAILS`) and a password of at least 15 characters, which isn't shown or saved in plain text. Running it again
+resets the password:
+
+```powershell
+npm.cmd run admin:create -- --env preview
+```
+
+Then sign in at `https://tallybin.autoshed.app/sign-in?redirectTo=%2Fadmin`.
 
 ## 8. Smoke test (anyone)
 
 ```powershell
-npm.cmd run smoke -- https://template.autoshed.app
+npm.cmd run smoke -- https://tallybin.autoshed.app
 ```
 
 Read-only. It checks `/healthz` (configuration valid, D1 answering, every migration in the build applied), the
@@ -223,38 +261,52 @@ that the commit is `git rev-parse --short origin/main`.
 - `/healthz` answers 503 with `checks.migrations` listing files: the database is missing those migrations. Run
   step 3, then the smoke test again.
 
-Then, if Stripe and Resend have real keys, check it by hand in a browser:
+Then check the landing page by hand in a browser:
 
-1. Sign up with a real address and open the emailed link.
-2. Buy the example product with test card `4242 4242 4242 4242`, any future date and any CVC.
-3. The dashboard shows the purchase as paid. In Stripe, the destination shows the event as delivered with a 200.
+1. Open `https://tallybin.autoshed.app/?utm_source=direct-note` in a private window, wait for the spam check and
+   join the list with a test address and a test answer.
+2. Sign in at `/sign-in?redirectTo=%2Fadmin` (step 7a). The row is there under `direct-note`, with its answer and a view
+   counted.
+3. Delete the test row, and check that `/sign-up` answers "Page not found".
+
+The checkout and sign-up checks come back with the MVP, when `CHECKOUT_ENABLED` and `PUBLIC_SIGNUP` are `"true"`.
+
+## Before launch (Zach, after Gate 0)
+
+- **`privacy@autoshed.app` must receive mail**, because the privacy note sends deletion requests there. For example:
+  Cloudflare dashboard > `autoshed.app` > **Email > Email Routing**, with a rule that forwards `privacy@` to you.
+  Send it a test message. Check that Resend's records for sending still show **Verified** afterwards.
+- Production: its database, `APP_URL`, `EMAIL_FROM`, `routes`, its own Turnstile widget (or the same widget with the
+  production hostname added) and every secret, then the migrations, the deploy and `admin:create -- --env production`.
+- The demand test runs no ads (Zach, 2026-12-07). Links sent to organizers who reply use `?utm_source=direct-note`.
+  Anything else counts as `other`, or `none` without a source.
 
 ## 9. Live logs (anyone signed in)
 
 ```powershell
-npx.cmd wrangler tail app-template-preview --format pretty --config wrangler.jsonc
+npx.cmd wrangler tail tallybin-preview --format pretty --config wrangler.jsonc
 ```
 
 This streams requests and the app's JSON log lines (`config.invalid`, `stripe.webhook.processed`, `email.sent`,
 and so on) until you press Ctrl+C. Logs never contain secrets, cookies or query strings. The same logs are under
-**Workers & Pages > app-template-preview > Observability** in the dashboard.
+**Workers & Pages > tallybin-preview > Observability** in the dashboard.
 
 ## 10. Roll back (Zach)
 
 List the recent deployments and versions (read-only):
 
 ```powershell
-npx.cmd wrangler deployments list --name app-template-preview --config wrangler.jsonc
+npx.cmd wrangler deployments list --name tallybin-preview --config wrangler.jsonc
 ```
 
 Go back to the previous version, or name one from the list:
 
 ```powershell
-npx.cmd wrangler rollback --name app-template-preview --message "Why you rolled back" --config wrangler.jsonc
+npx.cmd wrangler rollback --name tallybin-preview --message "Why you rolled back" --config wrangler.jsonc
 ```
 
 ```powershell
-npx.cmd wrangler rollback <version-id> --name app-template-preview --message "Why you rolled back" --config wrangler.jsonc
+npx.cmd wrangler rollback <version-id> --name tallybin-preview --message "Why you rolled back" --config wrangler.jsonc
 ```
 
 A rollback swaps the Worker's code and configuration only. Two things stay as they are:
@@ -268,17 +320,17 @@ After a rollback, run the smoke test (step 8) again.
 ## 11. Tear down
 
 For a dead app or a throwaway copy. **Never run this in the golden template's own repository**: its preview stays
-up. Deleting is **permanent**: check that every prompt names `app-template-preview` before you confirm. A production
+up. Deleting is **permanent**: check that every prompt names `tallybin-preview` before you confirm. A production
 environment is removed the same way, with `--env production` and the `-production` names.
 
 1. **Keep the data, if anyone needs it (Zach).** The export holds users' email addresses and password hashes, so it
    goes outside the repository:
 
    ```powershell
-   npx.cmd wrangler d1 export app-template-preview --remote --config wrangler.jsonc --env preview --output "$HOME\app-template-preview.sql"
+   npx.cmd wrangler d1 export tallybin-preview --remote --config wrangler.jsonc --env preview --output "$HOME\tallybin-preview.sql"
    ```
 
-2. **Delete the Worker (Zach).** Its secrets and its Custom Domain `template.autoshed.app` go with it:
+2. **Delete the Worker (Zach).** Its secrets and its Custom Domain `tallybin.autoshed.app` go with it:
 
    ```powershell
    npx.cmd wrangler delete --config wrangler.jsonc --env preview
@@ -287,13 +339,13 @@ environment is removed the same way, with `--env production` and the `-productio
 3. **Delete the database (Zach)**, after the Worker that uses it:
 
    ```powershell
-   npx.cmd wrangler d1 delete app-template-preview --config wrangler.jsonc --env preview
+   npx.cmd wrangler d1 delete tallybin-preview --config wrangler.jsonc --env preview
    ```
 
    If the app turned on R2 or Queues in `wrangler.jsonc`, delete its buckets and queues too.
 
 4. **Outside Cloudflare's Workers and D1 (Zach).** In the Cloudflare dashboard, check that
-   `autoshed.app > DNS > Records` has no record left for `template.autoshed.app`. Leave the wildcard `*` record and
+   `autoshed.app > DNS > Records` has no record left for `tallybin.autoshed.app`. Leave the wildcard `*` record and
    the domain's mail records. In Stripe, delete this app's webhook destination (step 4). In Resend, delete its API
    key (step 5); the `autoshed.app` domain stays. Archive the GitHub repository if the app is gone for good.
 
@@ -301,16 +353,16 @@ environment is removed the same way, with `--env production` and the `-productio
    prints `522`:
 
    ```powershell
-   curl.exe -s -o NUL -w "%{http_code}" https://template.autoshed.app/healthz
+   curl.exe -s -o NUL -w "%{http_code}" https://tallybin.autoshed.app/healthz
    ```
 
    This fails with "This Worker does not exist on your account" (code 10007):
 
    ```powershell
-   npx.cmd wrangler deployments list --name app-template-preview --config wrangler.jsonc
+   npx.cmd wrangler deployments list --name tallybin-preview --config wrangler.jsonc
    ```
 
-   And this no longer lists `app-template-preview`:
+   And this no longer lists `tallybin-preview`:
 
    ```powershell
    npx.cmd wrangler d1 list --config wrangler.jsonc
