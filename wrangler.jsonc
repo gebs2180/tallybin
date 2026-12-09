@@ -93,7 +93,7 @@
         "PUBLIC_SIGNUP": "false",
         "CHECKOUT_ENABLED": "false",
         // The Turnstile widget's site key (public, not a secret). Empty only when TURNSTILE_SECRET_KEY is empty too.
-        "TURNSTILE_SITE_KEY": "",
+        "TURNSTILE_SITE_KEY": "0x4AAAAAAGnCBuhhTzSViu2c",
       },
       "secrets": {
         "required": [
@@ -111,7 +111,7 @@
           "binding": "DB",
           "database_name": "tallybin-preview",
           // From `npx wrangler d1 create tallybin-preview`.
-          "database_id": "REPLACE_WITH_PREVIEW_DATABASE_ID",
+          "database_id": "72671b1a-8d24-4e00-aac0-4455ad0f8cc4",
           "migrations_dir": "migrations",
         },
       ],
