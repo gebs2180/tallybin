@@ -35,6 +35,12 @@
     "CHECKOUT_ENABLED": "false",
     // The Turnstile widget's site key (public, not a secret). Empty only when TURNSTILE_SECRET_KEY is empty too.
     "TURNSTILE_SITE_KEY": "",
+    // Reply-To on the app's email and the contact address in the page footer ("" turns both off). Who reads it and
+    // how fast is Zach's to promise; the address must have an Email Routing rule before it goes out.
+    "SUPPORT_EMAIL": "support@autoshed.app",
+    // One warning a day to ADMIN_EMAILS when this app has sent this many emails since midnight UTC. Resend's free
+    // plan allows 100 a day for the whole account, shared by every app on it, so warn well before.
+    "EMAIL_DAILY_ALERT_AT": "80",
   },
   // Names only. Values go in .dev.vars (local) or `wrangler secret put --env <env>` (deployed).
   // Wrangler loads ONLY the names listed here from .dev.vars, so every secret the app reads must be listed,
@@ -67,8 +73,9 @@
   //   "producers": [{ "binding": "JOBS", "queue": "tallybin-jobs-local" }],
   //   "consumers": [{ "queue": "tallybin-jobs-local", "max_batch_size": 10, "max_retries": 3 }],
   // },
-  // Example cron trigger. Add a `scheduled` handler to workers/app.ts when you enable it.
-  // "triggers": { "crons": ["0 3 * * *"] },
+  // The daily operations summary to ADMIN_EMAILS (workers/scheduled.ts). Repeat in every env. Cron Triggers are
+  // counted per account (5 on Workers Free), each environment's schedules separately.
+  "triggers": { "crons": ["0 8 * * *"] },
 
   "env": {
     // -------------------------------------------------------------- preview
@@ -94,6 +101,10 @@
         "CHECKOUT_ENABLED": "false",
         // The Turnstile widget's site key (public, not a secret). Empty only when TURNSTILE_SECRET_KEY is empty too.
         "TURNSTILE_SITE_KEY": "0x4AAAAAAGnCBuhhTzSViu2c",
+        // Reply-To on the app's email and the contact address in the page footer ("" turns both off).
+        "SUPPORT_EMAIL": "support@autoshed.app",
+        // One warning a day to ADMIN_EMAILS when this app has sent this many emails since midnight UTC.
+        "EMAIL_DAILY_ALERT_AT": "80",
       },
       "secrets": {
         "required": [
@@ -106,6 +117,7 @@
         ],
       },
       "version_metadata": { "binding": "CF_VERSION_METADATA" },
+      "triggers": { "crons": ["0 8 * * *"] },
       "d1_databases": [
         {
           "binding": "DB",
@@ -137,6 +149,10 @@
         "CHECKOUT_ENABLED": "false",
         // The Turnstile widget's site key (public, not a secret). Empty only when TURNSTILE_SECRET_KEY is empty too.
         "TURNSTILE_SITE_KEY": "",
+        // Reply-To on the app's email and the contact address in the page footer ("" turns both off).
+        "SUPPORT_EMAIL": "support@autoshed.app",
+        // One warning a day to ADMIN_EMAILS when this app has sent this many emails since midnight UTC.
+        "EMAIL_DAILY_ALERT_AT": "80",
       },
       "secrets": {
         "required": [
@@ -149,6 +165,7 @@
         ],
       },
       "version_metadata": { "binding": "CF_VERSION_METADATA" },
+      "triggers": { "crons": ["0 8 * * *"] },
       "d1_databases": [
         {
           "binding": "DB",
