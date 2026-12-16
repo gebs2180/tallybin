@@ -1,6 +1,7 @@
-# CLAUDE.md
+# AGENTS.md
 
-Instructions for agents building an app from this template. Read this file, then `DESIGN.md` before any UI work.
+Instructions for agents building an app from this template. Every coding tool reads this file: Codex directly,
+Claude Code through `CLAUDE.md`. Read this file, then `DESIGN.md` before any UI work.
 The person who owns these apps is Zach: "Zach" below means him.
 
 ## What this is
@@ -18,13 +19,15 @@ plan is `docs/tests/2026-12-organizer-ledger-test-plan.md` in `gebs2180/autonomy
 
 - `/` (`app/routes/home.tsx`) is the landing page. The waitlist is saved by `app/lib/waitlist.server.ts`: honeypot,
   validation, D1 rate limits and, when configured, Cloudflare Turnstile.
-- Page views: `workers/handler.ts` counts them by UTC day and `utm_source` (`ads`, `direct-note`, `none`, `other`),
-  without cookies. No third-party analytics.
+- Page views: `workers/handler.ts` counts them by UTC day and `utm_source` (`app/lib/traffic.ts`: `ads`, the
+  tracked-link channels `direct-note`, `host`, `group`, `intro` and `social`, then `none` and `other`), without
+  cookies. No third-party analytics. The column is plain text, so adding a source needs no migration.
 - `/admin` and `/admin/waitlist.csv`: signed in, confirmed address listed in the `ADMIN_EMAILS` secret
   (`requireAdmin` in every loader and action). The account comes from `npm run admin:create` (Zach).
 - Switched off, not deleted: `PUBLIC_SIGNUP` and `CHECKOUT_ENABLED` in `wrangler.jsonc`. The MVP sets them to
   `"true"`. Tests run with both on (`vitest.config.ts`).
 - The privacy note on the home page promises what the code stores. Change them together.
+- The "who runs this" line under the form (`app/components/who-runs-this.tsx`) stays on every test page.
 - The form asks one question (`TRACKING_QUESTION` in `app/lib/waitlist.ts`), in the same words as the outreach note.
   Answers are personal data in the waitlist table; the CSV exports them as `tracking_answer`.
 
