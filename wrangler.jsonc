@@ -34,6 +34,8 @@
     // sign up: "open" (anyone), "invite" (a code from /admin) or "closed".
     "ACCESS_MODE": "closed",
     "CHECKOUT_ENABLED": "false",
+    // "true" shows a site-wide notice that accounts are free early access (preview only, before a launch).
+    "EARLY_ACCESS_BANNER": "false",
     // The Turnstile widget's site key (public, not a secret). Empty only when TURNSTILE_SECRET_KEY is empty too.
     "TURNSTILE_SITE_KEY": "",
     // Reply-To on the app's email and the contact address in the page footer ("" turns both off). Who reads it and
@@ -97,10 +99,12 @@
         "APP_URL": "https://tallybin.autoshed.app",
         "EMAIL_FROM": "Tallybin <noreply@autoshed.app>",
         "STRIPE_ALLOW_LIVE_KEYS": "false",
-        // Landing page only: sign-up is closed and the checkout UI stays off until the MVP. ACCESS_MODE is who may
+        // Early access (Zach, 2026-12-18, autonomy PR #155): free, invite-only accounts with the banner on. ACCESS_MODE is who may
         // sign up: "open" (anyone), "invite" (a code from /admin) or "closed".
-        "ACCESS_MODE": "closed",
+        "ACCESS_MODE": "invite",
         "CHECKOUT_ENABLED": "false",
+        // "true" shows a site-wide notice that accounts are free early access (preview only, before a launch).
+        "EARLY_ACCESS_BANNER": "true",
         // The Turnstile widget's site key (public, not a secret). Empty only when TURNSTILE_SECRET_KEY is empty too.
         "TURNSTILE_SITE_KEY": "0x4AAAAAAGnCBuhhTzSViu2c",
         // Reply-To on the app's email and the contact address in the page footer ("" turns both off).
@@ -150,6 +154,8 @@
         // sign up: "open" (anyone), "invite" (a code from /admin) or "closed".
         "ACCESS_MODE": "closed",
         "CHECKOUT_ENABLED": "false",
+        // "true" shows a site-wide notice that accounts are free early access (preview only, before a launch).
+        "EARLY_ACCESS_BANNER": "false",
         // The Turnstile widget's site key (public, not a secret). Empty only when TURNSTILE_SECRET_KEY is empty too.
         "TURNSTILE_SITE_KEY": "",
         // Reply-To on the app's email and the contact address in the page footer ("" turns both off).

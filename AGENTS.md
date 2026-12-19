@@ -32,6 +32,12 @@ plan is `docs/tests/2026-12-organizer-ledger-test-plan.md` in `gebs2180/autonomy
   single- or multi-use (1 to 100), expire (1 to 90 days) and are revocable; the link (`/sign-up?invite=<code>`) is
   shown once. "Create account" links show only while `"open"`; existing accounts sign in in every mode. Every new
   account gets a welcome email once its address is confirmed. Which mode Tallybin uses is Zach's call.
+- Early access (Zach, 2026-12-18, autonomy PR #155): free, invite-only accounts on preview, not a launch. Preview sets
+  `ACCESS_MODE` `"invite"` and `EARLY_ACCESS_BANNER` `"true"` (a site-wide notice that accounts are free early
+  access, `EarlyAccessBanner` in `app/components/site-notices.tsx`); local and production stay `"closed"` with the
+  banner off. Invite codes stay out of logs (path only, never the query string) and out of `Referer` headers
+  (`/sign-up` sends `no-referrer`); `test/workers/early-access.test.tsx` holds both. `/admin` shows each new link
+  once, with a copy button: only the code's hash is stored.
 - `/admin` also shows usage counts, the pass mark's instrument (`usageCounts`, `app/lib/usage.server.ts`): accounts,
   confirmed accounts, accounts active today and in the last 7 and 30 days, accounts by active days (0, 1, 2–4, 5–9,
   10+), and rows and accounts-with-rows per table in `USER_OWNED_TABLES`. Counts only: no emails, names, row content

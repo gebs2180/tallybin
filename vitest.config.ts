@@ -23,6 +23,7 @@ const TEST_SECRETS = {
 const TEST_VARS = {
   ACCESS_MODE: "open",
   CHECKOUT_ENABLED: "true",
+  EARLY_ACCESS_BANNER: "false",
   TURNSTILE_SITE_KEY: "",
 };
 
