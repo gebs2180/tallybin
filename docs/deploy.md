@@ -92,6 +92,10 @@ While the app is a landing page and waitlist, checkout is off and sign-up is clo
 Stripe or Resend" in step 6. Do steps 1 to 3, then 3a, 6 (including its two extra secrets), 7, 7a and 8. A first
 version that people are invited into sets `ACCESS_MODE` to `"invite"` instead: make each invite link in `/admin`
 after step 7a.
+Early access (free, invite-only accounts on preview, not a launch) uses `ACCESS_MODE` `"invite"` with
+`EARLY_ACCESS_BANNER` `"true"` in `env.preview.vars` only, so every page says so: Tallybin's preview does this.
+Invitees must confirm their address, so invite mode needs a real `RESEND_API_KEY` and step 5's verified domain, not
+the stand-in from step 6: a sign-up whose email fails has still used its invite.
 
 ## 3a. Turnstile widget (Zach)
 
