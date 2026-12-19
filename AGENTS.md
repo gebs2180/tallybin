@@ -32,6 +32,13 @@ plan is `docs/tests/2026-12-organizer-ledger-test-plan.md` in `gebs2180/autonomy
   single- or multi-use (1 to 100), expire (1 to 90 days) and are revocable; the link (`/sign-up?invite=<code>`) is
   shown once. "Create account" links show only while `"open"`; existing accounts sign in in every mode. Every new
   account gets a welcome email once its address is confirmed. Which mode Tallybin uses is Zach's call.
+- `/admin` also shows usage counts, the pass mark's instrument (`usageCounts`, `app/lib/usage.server.ts`): accounts,
+  confirmed accounts, accounts active today and in the last 7 and 30 days, accounts by active days (0, 1, 2–4, 5–9,
+  10+), and rows and accounts-with-rows per table in `USER_OWNED_TABLES`. Counts only: no emails, names, row content
+  or per-user figures. An active day is a UTC day on which an account loaded a page signed in (`getOptionalUser` →
+  `noteActiveDay`, `app/lib/activity.server.ts`): one `user_activity` row per user with the count and the last day
+  counted, written in the background at most once per user per day per isolate. It is in the account export, deleted
+  with the account, and named in the privacy copy.
 - Switched off, not deleted: `CHECKOUT_ENABLED` in `wrangler.jsonc`. The MVP sets it to `"true"`. Tests run with it
   on and `ACCESS_MODE` `"open"` (`vitest.config.ts`); `test/workers/access-mode.test.ts` changes the mode.
 - The privacy note on the home page promises what the code stores. Change them together.
@@ -352,6 +359,9 @@ uses `ring-ring` (not `ring-ring/50`) so it stays visible.
 - `ACCESS_MODE` (`open`, `invite`, `closed`) replaces `PUBLIC_SIGNUP`, with invite codes checked inside Better Auth
   and made in `/admin`, and a welcome email after verification (app-first review, section 5, row 2). The template
   default stays `"open"`; each app's mode is Zach's call. (Session, 2026-12-18)
+- `/admin` exists for whoever `ADMIN_EMAILS` lists, whatever the switches, and always shows usage counts; an active
+  day is a UTC day with a signed-in page load, kept as a count per user (app-first review, section 5, row 5).
+  (Session, 2026-12-19)
 - Held majors: TypeScript 7 until typescript-eslint supports it, ESLint 10 until eslint-plugin-jsx-a11y does, and
   `@types/node` follows the Node runtime major (24). (Zach, 2026-12-04)
 - CI deploys the preview after every merge to `main`, with one long-lived Cloudflare API token per app repository
