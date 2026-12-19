@@ -136,6 +136,11 @@ function SiteHeader() {
                 </NavLink>
               </li>
               <li>
+                <NavLink to="/account" className={navLink}>
+                  Account
+                </NavLink>
+              </li>
+              <li>
                 <SignOutButton />
               </li>
             </>
