@@ -21,16 +21,23 @@ import { describe, expect, it } from "vitest";
 import { ownedBy, USER_OWNED_TABLES, type OwnedTable, type UserOwnedTableName } from "~/db/owned.server";
 import * as schema from "~/db/schema";
 import { utcDay } from "~/lib/activity.server";
-import { user } from "~/db/schema";
+import { card, clientPurchase, user } from "~/db/schema";
 import * as exportCsv from "~/routes/account.export-csv";
+import * as cards from "~/routes/cards";
 import * as checkoutSuccess from "~/routes/checkout-success";
+import * as clientPage from "~/routes/client";
 import * as dashboard from "~/routes/dashboard";
+import * as purchaseEdit from "~/routes/purchase-edit";
+import * as purchaseNew from "~/routes/purchase-new";
+import * as toReturn from "~/routes/to-return";
 
-import { createAppContext, createSignedInUser, get, post, routeArgs } from "./helpers";
+import { createAppContext, createSignedInUser, get, post, routeArgs, thrownBy } from "./helpers";
 
 type SignedIn = Awaited<ReturnType<typeof createSignedInUser>>;
 
 interface TableCase<T extends OwnedTable> {
+  /** Rows the sample row points at (its client), made for each user before the test. */
+  setup?: (userId: string) => Promise<void>;
   /** A row for the user, with a fresh `id` each call; the test inserts it with `db` directly. */
   row: (userId: string) => T["$inferInsert"] & { id: string };
   /** A change to make with `update`: B's attempt must leave A's row as it was. */
@@ -56,18 +63,134 @@ const SYSTEM_MODULES = new Set([
 const AUTH_TABLES = new Set(["session", "account"]);
 
 const TABLES: { [K in UserOwnedTableName]: TableCase<(typeof USER_OWNED_TABLES)[K]> } = {
+  client: {
+    row: (userId) => ({ id: crypto.randomUUID(), userId, label: "Alice's client", project: "Pantry" }),
+    change: { label: "changed" },
+    async routes({ alice, bob, rowId }) {
+      const bobView = await dashboard.loader(args(get("/dashboard", bob.cookie)));
+      expect(bobView.clients.map(({ id }) => id)).not.toContain(rowId);
+      const aliceView = await dashboard.loader(args(get("/dashboard", alice.cookie)));
+      expect(aliceView.clients.map(({ id }) => id)).toContain(rowId);
+
+      const params = { clientId: rowId };
+      const path = `/clients/${rowId}`;
+      expect(await statusOf(() => clientPage.loader(args(get(path, bob.cookie), params)))).toBe(404);
+      expect((await clientPage.loader(args(get(path, alice.cookie), params))).client.id).toBe(rowId);
+      for (const fields of [
+        { intent: "edit-client", label: "Bob's now", project: "" } as Record<string, string>,
+        { intent: "archive" },
+        { intent: "delete-client", confirm: "yes" },
+      ]) {
+        expect(await statusOf(() => clientPage.action(args(post(path, fields, bob.cookie), params)))).toBe(404);
+      }
+      const newPath = `${path}/purchases/new`;
+      expect(await statusOf(() => purchaseNew.loader(args(get(newPath, bob.cookie), params)))).toBe(404);
+      expect(await statusOf(() => purchaseNew.action(args(post(newPath, purchaseFields(), bob.cookie), params)))).toBe(
+        404,
+      );
+      // Bob can't move his own purchase into Alice's client.
+      const bobsClient = await addClient(bob.id);
+      const bobsPurchase = crypto.randomUUID();
+      await ownedBy(createAppContext().app.db, bob.id).insert(clientPurchase, {
+        id: bobsPurchase,
+        clientId: bobsClient,
+        item: "Bob's bins",
+        costCents: 100,
+        boughtOn: "2026-12-01",
+      });
+      const moved = await purchaseEdit.action(
+        args(post(`/purchases/${bobsPurchase}`, { ...purchaseFields(), clientId: rowId }, bob.cookie), {
+          purchaseId: bobsPurchase,
+        }),
+      );
+      expect(moved).toMatchObject({ init: { status: 400 } });
+      expect((await readRow(clientPurchase, bobsPurchase))?.clientId).toBe(bobsClient);
+    },
+  },
+  card: {
+    row: (userId) => ({ id: crypto.randomUUID(), userId, label: "Alice's Visa ··4821" }),
+    change: { label: "changed" },
+    async routes({ alice, bob, rowId }) {
+      const bobView = await cards.loader(args(get("/cards", bob.cookie)));
+      expect(bobView.cards.map(({ id }) => id)).not.toContain(rowId);
+      const aliceView = await cards.loader(args(get("/cards", alice.cookie)));
+      expect(aliceView.cards.map(({ id }) => id)).toContain(rowId);
+      await cards.action(args(post("/cards", { intent: "rename", cardId: rowId, label: "Bob's" }, bob.cookie)));
+      await cards.action(args(post("/cards", { intent: "delete", cardId: rowId }, bob.cookie)));
+
+      // Naming the same card on Bob's purchase makes Bob his own card; Alice's stays hers.
+      const bobsClient = await addClient(bob.id);
+      await purchaseNew
+        .action(
+          args(
+            post(`/clients/${bobsClient}/purchases/new`, purchaseFields({ card: "Alice's Visa ··4821" }), bob.cookie),
+            {
+              clientId: bobsClient,
+            },
+          ),
+        )
+        .catch(() => undefined);
+      const bobsCards = await ownedBy(createAppContext().app.db, bob.id).select(card, { id: card.id });
+      expect(bobsCards).toHaveLength(1);
+      expect(bobsCards[0]?.id).not.toBe(rowId);
+    },
+  },
+  clientPurchase: {
+    setup: async (userId) => {
+      await addClient(userId, parentClientId(userId));
+    },
+    row: (userId) => ({
+      id: crypto.randomUUID(),
+      userId,
+      clientId: parentClientId(userId),
+      item: "Alice's pantry bins",
+      store: "A store",
+      costCents: 8994,
+      boughtOn: "2026-12-08",
+      status: "kept",
+      returnBy: "2026-12-20",
+    }),
+    change: { costCents: 1, status: "returned" },
+    async routes({ alice, bob, rowId }) {
+      const params = { purchaseId: rowId };
+      const path = `/purchases/${rowId}`;
+      expect(await statusOf(() => purchaseEdit.loader(args(get(path, bob.cookie), params)))).toBe(404);
+      expect((await purchaseEdit.loader(args(get(path, alice.cookie), params))).purchase.id).toBe(rowId);
+      expect(await statusOf(() => purchaseEdit.action(args(post(path, purchaseFields(), bob.cookie), params)))).toBe(
+        404,
+      );
+      expect(
+        await statusOf(() => purchaseEdit.action(args(post(path, { intent: "delete" }, bob.cookie), params))),
+      ).toBe(404);
+
+      // Through Bob's own client page, aiming at Alice's purchase.
+      const bobsClient = await addClient(bob.id);
+      const clientPath = `/clients/${bobsClient}`;
+      for (const fields of [
+        { intent: "status", purchaseId: rowId, status: "to_return" } as Record<string, string>,
+        { intent: "invoice", purchaseId: rowId },
+        { intent: "uninvoice", purchaseId: rowId },
+      ]) {
+        await clientPage.action(args(post(clientPath, fields, bob.cookie), { clientId: bobsClient }));
+      }
+      const bobsPage = await clientPage.loader(args(get(clientPath, bob.cookie), { clientId: bobsClient }));
+      expect(bobsPage.purchases.map(({ id }) => id)).not.toContain(rowId);
+      const alicesPage = await clientPage.loader(
+        args(get(`/clients/${parentClientId(alice.id)}`, alice.cookie), { clientId: parentClientId(alice.id) }),
+      );
+      expect(alicesPage.purchases.map(({ id }) => id)).toContain(rowId);
+
+      await toReturn.action(args(post("/to-return", { intent: "returned", purchaseId: rowId }, bob.cookie)));
+      expect((await toReturn.loader(args(get("/to-return", bob.cookie)))).rows).toEqual([]);
+      const dashboardTotals = await dashboard.loader(args(get("/dashboard", bob.cookie)));
+      expect(dashboardTotals.clients.every((row) => row.owesCents === 0)).toBe(true);
+    },
+  },
   note: {
     row: (userId) => ({ id: crypto.randomUUID(), userId, body: "Alice's private note" }),
     change: { body: "changed" },
-    async routes({ alice, bob, rowId }) {
-      const bobView = await dashboard.loader(routeArgs(get("/dashboard", bob.cookie), createAppContext().context));
-      expect(bobView.notes.map(({ id }) => id)).not.toContain(rowId);
-      const aliceView = await dashboard.loader(routeArgs(get("/dashboard", alice.cookie), createAppContext().context));
-      expect(aliceView.notes.map(({ id }) => id)).toContain(rowId);
-
-      await dashboard.action(
-        routeArgs(post("/dashboard", { intent: "delete-note", id: rowId }, bob.cookie), createAppContext().context),
-      );
+    async routes() {
+      // The template's example table: no Tallybin page reads or writes it. The export check below covers reads.
     },
   },
   purchase: {
@@ -122,6 +245,39 @@ const cases = (Object.keys(TABLES) as UserOwnedTableName[]).map((name) => ({
 
 let userCount = 0;
 const newUser = () => createSignedInUser(`isolation-${++userCount}-${crypto.randomUUID()}@example.test`);
+
+/** Loader or action arguments with a fresh context and the route's params. */
+function args(request: Request, params: Record<string, string> = {}) {
+  return { ...routeArgs(request, createAppContext().context), params } as never;
+}
+
+/** The status a loader or action threw: a Response's, or that of `data(null, { status })`. */
+async function statusOf(run: () => unknown) {
+  const thrown = (await thrownBy(run)) as { status?: number; init?: { status?: number } };
+  return thrown.status ?? thrown.init?.status;
+}
+
+const parentClientId = (userId: string) => `parent-client-${userId}`;
+
+async function addClient(userId: string, id: string = crypto.randomUUID()) {
+  const { app } = createAppContext();
+  await app.db.insert(schema.client).values({ id, userId, label: "A client" }).onConflictDoNothing();
+  return id;
+}
+
+/** The purchase form's fields, all valid. */
+const purchaseFields = (overrides: Record<string, string> = {}) => ({
+  intent: "save",
+  item: "Bins",
+  store: "",
+  cost: "10.00",
+  card: "",
+  boughtOn: "2026-12-10",
+  status: "kept",
+  returnBy: "",
+  returnedOn: "",
+  ...overrides,
+});
 
 /** `<table>.id = <rowId>`: every user-owned table has an `id` primary key. */
 const byId = (table: OwnedTable, rowId: string) => eq((table as unknown as { id: SQLiteColumn }).id, rowId);
@@ -184,6 +340,8 @@ describe("data isolation", () => {
   describe.each(cases)("$name", ({ table, spec }) => {
     it("B can't read A's rows through ownedBy", async () => {
       const [alice, bob] = [await newUser(), await newUser()];
+      await spec.setup?.(alice.id);
+      await spec.setup?.(bob.id);
       const row = spec.row(alice.id);
       await insertRow(table, row);
       const { app } = createAppContext();
@@ -196,6 +354,8 @@ describe("data isolation", () => {
 
     it("B can't update or delete A's rows through ownedBy", async () => {
       const [alice, bob] = [await newUser(), await newUser()];
+      await spec.setup?.(alice.id);
+      await spec.setup?.(bob.id);
       const row = spec.row(alice.id);
       const rowId = row.id;
       await insertRow(table, row);
@@ -222,6 +382,8 @@ describe("data isolation", () => {
 
     it("B can't plant rows in A's account or take A's rows", async () => {
       const [alice, bob] = [await newUser(), await newUser()];
+      await spec.setup?.(alice.id);
+      await spec.setup?.(bob.id);
       const { app } = createAppContext();
 
       const planted = spec.row(alice.id);
@@ -236,6 +398,8 @@ describe("data isolation", () => {
 
     it("B can't see or change A's rows through the routes", async () => {
       const [alice, bob] = [await newUser(), await newUser()];
+      await spec.setup?.(alice.id);
+      await spec.setup?.(bob.id);
       const row = spec.row(alice.id);
       const rowId = row.id;
       await insertRow(table, row);

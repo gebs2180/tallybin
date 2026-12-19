@@ -2,10 +2,8 @@
  * Every page or endpoint that isn't public must turn anonymous visitors away in its loader AND its action.
  * When you add a route, either add it to PUBLIC_ROUTES (and say why) or let this test cover it.
  */
-import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
-import { note } from "~/db/schema";
 import { getAuth } from "~/lib/auth.server";
 import * as dashboard from "~/routes/dashboard";
 import * as signIn from "~/routes/sign-in";
@@ -37,6 +35,11 @@ const PUBLIC_ROUTES = new Set([
 /** Where each protected route lives, so the redirect back after sign-in can be checked. */
 const PROTECTED_PATHS: Record<string, string> = {
   dashboard: "/dashboard?tab=notes",
+  client: "/clients/guard-client",
+  "purchase-new": "/clients/guard-client/purchases/new",
+  "purchase-edit": "/purchases/guard-purchase",
+  "to-return": "/to-return",
+  cards: "/cards",
   "checkout-success": "/checkout/success?session_id=cs_test_guard",
   account: "/account",
   "account.export-csv": "/account/export.csv",
@@ -92,42 +95,19 @@ describe("signed-in access", () => {
     const { context } = createAppContext();
     const data = await dashboard.loader(routeArgs(get("/dashboard", alice.cookie), context));
     expect(data.user).toEqual({ name: "Alice", email: "alice@example.test" });
-    expect(data.notes).toEqual([]);
+    expect(data.clients).toEqual([]);
   });
 
-  it("keeps each user's notes to themselves", async () => {
-    const alice = await createSignedInUser("alice2@example.test");
-    const bob = await createSignedInUser("bob2@example.test");
-    const { context, app } = createAppContext();
-
-    await dashboard.action(
-      routeArgs(post("/dashboard", { intent: "add-note", body: "Alice's note" }, alice.cookie), context),
-    );
-    const aliceNote = await app.db.select().from(note).where(eq(note.userId, alice.id)).get();
-    expect(aliceNote?.body).toBe("Alice's note");
-
-    const bobView = await dashboard.loader(routeArgs(get("/dashboard", bob.cookie), createAppContext().context));
-    expect(bobView.notes).toEqual([]);
-
-    // Bob can't delete Alice's note by sending its id.
-    await dashboard.action(
-      routeArgs(post("/dashboard", { intent: "delete-note", id: aliceNote?.id ?? "" }, bob.cookie), context),
-    );
-    expect(await app.db.select().from(note).where(eq(note.userId, alice.id)).all()).toHaveLength(1);
-
-    await dashboard.action(
-      routeArgs(post("/dashboard", { intent: "delete-note", id: aliceNote?.id ?? "" }, alice.cookie), context),
-    );
-    expect(await app.db.select().from(note).where(eq(note.userId, alice.id)).all()).toHaveLength(0);
-  });
-
-  it("validates new notes", async () => {
+  it("validates new clients", async () => {
     const carol = await createSignedInUser("carol@example.test");
     const { context } = createAppContext();
     const result = await dashboard.action(
-      routeArgs(post("/dashboard", { intent: "add-note", body: "   " }, carol.cookie), context),
+      routeArgs(post("/dashboard", { intent: "add-client", label: "   ", project: "" }, carol.cookie), context),
     );
-    expect(result).toMatchObject({ init: { status: 400 }, data: { error: "Write something first." } });
+    expect(result).toMatchObject({
+      init: { status: 400 },
+      data: { errors: { label: "Give the client a name or nickname." } },
+    });
   });
 
   it("sends signed-in visitors on from the sign-in page, to same-site paths only", async () => {

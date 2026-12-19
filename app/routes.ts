@@ -16,6 +16,11 @@ export default [
 
   // Signed-in pages
   route("dashboard", "routes/dashboard.tsx"),
+  route("clients/:clientId", "routes/client.tsx"),
+  route("clients/:clientId/purchases/new", "routes/purchase-new.tsx"),
+  route("purchases/:purchaseId", "routes/purchase-edit.tsx"),
+  route("to-return", "routes/to-return.tsx"),
+  route("cards", "routes/cards.tsx"),
   route("checkout/success", "routes/checkout-success.tsx"),
   route("account", "routes/account.tsx"),
 
