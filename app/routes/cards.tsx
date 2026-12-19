@@ -130,13 +130,28 @@ function CardItem({ row }: { row: CardRow }) {
         </Button>
       </rename.Form>
       {result?.ok ? <FormAlert tone="success" title={result.message} /> : null}
-      <remove.Form method="post">
-        <input type="hidden" name="intent" value="delete" />
-        <input type="hidden" name="cardId" value={row.id} />
-        <Button type="submit" variant="destructive" size="sm" aria-label={`Delete card ${row.label}`}>
-          Delete card
-        </Button>
-      </remove.Form>
+      <details className="rounded-md">
+        <summary className="cursor-pointer rounded-sm text-sm font-medium text-destructive">Delete this card</summary>
+        <remove.Form method="post" className="mt-3 flex flex-col gap-2">
+          <input type="hidden" name="intent" value="delete" />
+          <input type="hidden" name="cardId" value={row.id} />
+          <p className="text-sm">
+            {row.purchases === 0
+              ? "No purchases use it."
+              : `The ${row.purchases} ${row.purchases === 1 ? "purchase" : "purchases"} paid with it keep everything but the card's name.`}
+          </p>
+          <Button
+            type="submit"
+            variant="destructive"
+            size="sm"
+            className="self-start"
+            aria-label={`Delete card ${row.label}`}
+            disabled={remove.state !== "idle"}
+          >
+            Delete card
+          </Button>
+        </remove.Form>
+      </details>
     </li>
   );
 }

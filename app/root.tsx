@@ -131,7 +131,7 @@ function SiteHeader() {
         aria-label="Main"
         className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6"
       >
-        <Link to={home} className="rounded-md text-lg font-semibold tracking-tight">
+        <Link to={user ? "/dashboard" : home} className="rounded-md text-lg font-semibold tracking-tight">
           {site.name}
         </Link>
         <ul className="flex flex-wrap items-center gap-x-2 gap-y-1">
