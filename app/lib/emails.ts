@@ -75,3 +75,22 @@ export function passwordResetEmail({ appName, url }: { appName: string; url: str
     html: layout({ heading: "Reset your password", intro, action: "Choose a new password", url, outro }),
   };
 }
+
+/**
+ * Feedback from the in-app box, to the owner (ADMIN_EMAILS). It names the sender's address so the owner can reply
+ * by hand; nothing else about the account.
+ */
+export function feedbackEmail({ appName, from, body }: { appName: string; from: string; body: string }): EmailContent {
+  const subject = `${appName} feedback from ${from}`;
+  return {
+    subject,
+    text: `${body}\n\nFrom: ${from}\nReply to them by hand: this came from the feedback box, not by email.\n`,
+    html: `<!doctype html>
+<html lang="en">
+  <body style="margin:0;padding:24px;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:16px;line-height:1.5">
+    <p style="white-space:pre-wrap;margin:0 0 16px">${escapeHtml(body)}</p>
+    <p style="margin:0;font-size:14px;color:#55524a">From: ${escapeHtml(from)}. Reply to them by hand: this came from the feedback box, not by email.</p>
+  </body>
+</html>`,
+  };
+}

@@ -6,6 +6,8 @@ import { type RouteConfig, index, route } from "@react-router/dev/routes";
  */
 export default [
   index("routes/home.tsx"),
+  route("privacy", "routes/privacy.tsx"),
+  route("terms", "routes/terms.tsx"),
 
   // Auth pages
   route("sign-up", "routes/sign-up.tsx"),
@@ -21,6 +23,7 @@ export default [
   route("purchases/:purchaseId", "routes/purchase-edit.tsx"),
   route("to-return", "routes/to-return.tsx"),
   route("cards", "routes/cards.tsx"),
+  route("feedback", "routes/feedback.tsx"),
   route("checkout/success", "routes/checkout-success.tsx"),
   route("account", "routes/account.tsx"),
 

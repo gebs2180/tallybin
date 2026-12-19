@@ -3,6 +3,7 @@ import { data, Link, redirect, useFetcher, useNavigation } from "react-router";
 
 import { FormAlert } from "~/components/form-alert";
 import { TextField } from "~/components/ledger";
+import { SampleNotice } from "~/components/sample-notice";
 import { TextLink } from "~/components/text-link";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -14,6 +15,7 @@ import { requireUser } from "~/lib/auth.server";
 import { formText } from "~/lib/forms";
 import { ClientInput, fieldErrors, formatCents, LIMITS } from "~/lib/ledger";
 import { listClients, listToReturn, utcToday } from "~/lib/ledger.server";
+import { clearSampleData, hasSampleData } from "~/lib/sample-data.server";
 import { log, serializeError } from "~/lib/log.server";
 import { createCheckoutSession, listPurchases } from "~/lib/payments.server";
 import { EXAMPLE_PRODUCT, findProduct, formatPrice } from "~/lib/products";
@@ -31,14 +33,16 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const { db, config } = getApp(context);
   const mine = ownedBy(db, user.id);
   const today = utcToday();
-  const [clients, toReturn, purchases] = await Promise.all([
+  const [clients, toReturn, sample, purchases] = await Promise.all([
     listClients(mine),
     listToReturn(mine),
+    hasSampleData(mine),
     config.features.checkout ? listPurchases(db, user.id) : Promise.resolve([]),
   ]);
   return {
     user: { name: user.name, email: user.email },
     clients,
+    sample,
     toReturn: {
       count: toReturn.length,
       overdue: toReturn.filter((row) => row.returnBy !== null && row.returnBy < today).length,
@@ -67,6 +71,10 @@ export async function action({ request, context }: Route.ActionArgs) {
       const id = crypto.randomUUID();
       await mine.insert(client, { id, ...parsed.data });
       throw redirect(`/clients/${id}`, 303);
+    }
+    case "clear-sample": {
+      await clearSampleData(db, user.id);
+      return { intent: "clear-sample", errors: {}, error: null };
     }
     case "checkout": {
       if (!config.features.checkout) {
@@ -111,7 +119,8 @@ const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeS
 type ClientSummary = Route.ComponentProps["loaderData"]["clients"][number];
 
 export default function Dashboard({ loaderData, actionData }: Route.ComponentProps) {
-  const { clients, toReturn, purchases, product, showCheckout, checkoutEnabled, checkoutCancelled } = loaderData;
+  const { clients, sample, toReturn, purchases, product, showCheckout, checkoutEnabled, checkoutCancelled } =
+    loaderData;
   const navigation = useNavigation();
   const checkoutPending = navigation.state !== "idle" && navigation.formData?.get("intent") === "checkout";
   const checkoutError = actionData?.intent === "checkout" ? actionData.error : null;
@@ -124,6 +133,9 @@ export default function Dashboard({ loaderData, actionData }: Route.ComponentPro
         <h1 className="text-3xl font-semibold tracking-tight">Clients</h1>
         <p className="text-muted-foreground">What you bought for each client, what they kept and what goes back.</p>
       </header>
+
+      {sample ? <SampleNotice /> : null}
+      {actionData?.intent === "clear-sample" ? <FormAlert tone="success" title="Sample data cleared." /> : null}
 
       <ToReturnSummary {...toReturn} />
 
@@ -161,7 +173,8 @@ export default function Dashboard({ loaderData, actionData }: Route.ComponentPro
       </div>
 
       <p className="text-sm text-muted-foreground">
-        <TextLink to="/cards">Your cards</TextLink>: rename or remove the card names you pay with.
+        <TextLink to="/cards">Your cards</TextLink>: rename or remove the card names you pay with. Something wrong or
+        missing? <TextLink to="/feedback">Send feedback</TextLink>.
       </p>
 
       <section aria-labelledby="checkout-heading" hidden={!showCheckout}>
@@ -244,7 +257,10 @@ function ClientRow({ row }: { row: ClientSummary }) {
         to={`/clients/${row.id}`}
         className="flex flex-col gap-1 rounded-xl border border-border bg-card p-4 hover:bg-muted"
       >
-        <span className="font-semibold break-words">{row.label}</span>
+        <span className="flex flex-wrap items-center gap-2 font-semibold break-words">
+          {row.label}
+          {row.sample ? <Badge variant="outline">Sample</Badge> : null}
+        </span>
         {row.project ? <span className="text-sm break-words text-muted-foreground">{row.project}</span> : null}
         <span className="text-sm text-muted-foreground">
           {row.purchases} {row.purchases === 1 ? "purchase" : "purchases"}
