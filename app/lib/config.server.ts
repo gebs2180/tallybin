@@ -8,6 +8,14 @@ import { z } from "zod";
 
 export type AppEnvName = "local" | "preview" | "production";
 
+/**
+ * Who may create an account (ACCESS_MODE): "open", anyone (sign-up page and API); "invite", only with a valid invite
+ * code from /admin (app/lib/invites.server.ts); "closed", nobody (sign-up answers 404). Existing accounts sign in
+ * whatever the mode.
+ */
+export const ACCESS_MODES = ["closed", "invite", "open"] as const;
+export type AccessMode = (typeof ACCESS_MODES)[number];
+
 export interface StripeConfig {
   secretKey: string;
   webhookSecret: string;
@@ -24,8 +32,11 @@ export interface AppConfig {
   resendApiKey: string | undefined;
   /** Unset only in local development, where checkout is disabled until keys are added. */
   stripe: StripeConfig | undefined;
-  /** Parts of the app that are built but switched off while it is only a landing page and waitlist. */
-  features: { publicSignup: boolean; checkout: boolean };
+  /**
+   * Parts of the app that are built but switched off while it is only a landing page and waitlist. `access` is who
+   * may sign up (ACCESS_MODE): "closed" while it is a landing page, "invite" or "open" once the MVP is up.
+   */
+  features: { access: AccessMode; checkout: boolean };
   /** Lowercase email addresses that may open /admin. Empty means nobody. */
   adminEmails: readonly string[];
   /** Unset when no Turnstile widget is configured: the waitlist then relies on its honeypot and rate limits. */
@@ -71,8 +82,12 @@ const envSchema = z.object({
   RESEND_API_KEY: optionalString,
   STRIPE_SECRET_KEY: optionalString,
   STRIPE_WEBHOOK_SECRET: optionalString,
+  ACCESS_MODE: z.enum(ACCESS_MODES).default("closed"),
+  /** Replaced by ACCESS_MODE: refused, so an old wrangler.jsonc can't leave two switches that disagree. */
+  PUBLIC_SIGNUP: z
+    .undefined({ error: 'PUBLIC_SIGNUP was replaced by ACCESS_MODE ("open", "invite" or "closed"): remove it' })
+    .optional(),
   // Anything but "true" is off.
-  PUBLIC_SIGNUP: z.enum(["true", "false"]).default("false"),
   CHECKOUT_ENABLED: z.enum(["true", "false"]).default("false"),
   ADMIN_EMAILS: optionalString,
   TURNSTILE_SITE_KEY: optionalString,
@@ -218,7 +233,7 @@ export function parseConfig(env: Record<string, unknown>): AppConfig {
     emailFrom: vars.EMAIL_FROM,
     resendApiKey: vars.RESEND_API_KEY,
     stripe,
-    features: { publicSignup: vars.PUBLIC_SIGNUP === "true", checkout: vars.CHECKOUT_ENABLED === "true" },
+    features: { access: vars.ACCESS_MODE, checkout: vars.CHECKOUT_ENABLED === "true" },
     adminEmails,
     turnstile: siteKey && turnstileSecret ? { siteKey, secretKey: turnstileSecret } : undefined,
     alertEmails: adminEmails,

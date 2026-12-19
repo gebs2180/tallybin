@@ -37,7 +37,7 @@ describe("admin access", () => {
       { day: "2026-12-06", utmSource: "ads", views: 20 },
     ]);
     await app.db.insert(waitlist).values({ email: "counted@organizer.test", utmSource: "direct-note" });
-    const result = await admin.loader(routeArgs(get("/admin", cookie), context));
+    const result = (await admin.loader(routeArgs(get("/admin", cookie), context))).waitlist;
     expect(result.stats).toContainEqual({ source: "ads", views: 50, signups: 1 });
     expect(result.stats).toContainEqual({ source: "direct-note", views: 0, signups: 1 });
     expect(result.rows.map((row) => row.email)).toContain("counted@organizer.test");
@@ -102,7 +102,7 @@ describe("admin access", () => {
 });
 
 describe("the account scripts/create-admin.ts makes", () => {
-  it("can sign in while public sign-up is off, and a rerun replaces its password", async () => {
+  it("can sign in while sign-up is closed, and a rerun replaces its password", async () => {
     const { app } = createAppContext();
     const auth = getAuth(app);
     const { hashPassword } = await import("better-auth/crypto");

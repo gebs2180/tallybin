@@ -26,9 +26,9 @@ npm run setup      # .dev.vars with a generated auth secret, plus the local data
 npm run dev        # http://localhost:5173
 ```
 
-For now the app is a landing page and waitlist: public sign-up is off. `npm run db:seed` makes a local demo account
+For now the app is a landing page and waitlist: sign-up is closed. `npm run db:seed` makes a local demo account
 (to open `/admin` with it, put its address in `ADMIN_EMAILS` in `.dev.vars`). To work on sign-up or checkout, set
-`PUBLIC_SIGNUP` or `CHECKOUT_ENABLED` to `"true"` in the top level of `wrangler.jsonc`.
+`ACCESS_MODE` to `"open"` (or `"invite"`) or `CHECKOUT_ENABLED` to `"true"` in the top level of `wrangler.jsonc`.
 
 ### Optional: Stripe test checkout and real email
 

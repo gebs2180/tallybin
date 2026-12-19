@@ -21,7 +21,7 @@ const TEST_SECRETS = {
 
 /** The MVP's switched-off parts stay on in tests, so they keep working. Landing-page tests switch them off. */
 const TEST_VARS = {
-  PUBLIC_SIGNUP: "true",
+  ACCESS_MODE: "open",
   CHECKOUT_ENABLED: "true",
   TURNSTILE_SITE_KEY: "",
 };

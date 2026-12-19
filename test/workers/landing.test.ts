@@ -47,7 +47,7 @@ describe("page views", () => {
 });
 
 describe("with sign-up and checkout switched off", () => {
-  const off = () => testEnv({ PUBLIC_SIGNUP: "false", CHECKOUT_ENABLED: "false" });
+  const off = () => testEnv({ ACCESS_MODE: "closed", CHECKOUT_ENABLED: "false" });
 
   it("is the default", () => {
     const config = parseConfig({
@@ -56,7 +56,7 @@ describe("with sign-up and checkout switched off", () => {
       EMAIL_FROM: "App <onboarding@resend.dev>",
       BETTER_AUTH_SECRET: "a".repeat(32),
     });
-    expect(config.features).toEqual({ publicSignup: false, checkout: false });
+    expect(config.features).toEqual({ access: "closed", checkout: false });
     expect(config.adminEmails).toEqual([]);
     expect(config.turnstile).toBeUndefined();
   });

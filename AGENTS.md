@@ -24,8 +24,16 @@ plan is `docs/tests/2026-12-organizer-ledger-test-plan.md` in `gebs2180/autonomy
   cookies. No third-party analytics. The column is plain text, so adding a source needs no migration.
 - `/admin` and `/admin/waitlist.csv`: signed in, confirmed address listed in the `ADMIN_EMAILS` secret
   (`requireAdmin` in every loader and action). The account comes from `npm run admin:create` (Zach).
-- Switched off, not deleted: `PUBLIC_SIGNUP` and `CHECKOUT_ENABLED` in `wrangler.jsonc`. The MVP sets them to
-  `"true"`. Tests run with both on (`vitest.config.ts`).
+- `ACCESS_MODE` in `wrangler.jsonc` (every environment) is who may create an account: `"closed"` (sign-up answers
+  404, page and API; the default here), `"invite"` (a code made in `/admin`) or `"open"` (anyone). It replaced
+  `PUBLIC_SIGNUP`, which `parseConfig` now refuses. Invite codes (`app/lib/invites.server.ts`, table `invite`) are
+  checked inside Better Auth: `hooks.before` on `/sign-up/email` refuses a bad code before the email lookup and
+  `databaseHooks.user.create.before` claims one use atomically. Codes are 26 characters, stored as a SHA-256 hash,
+  single- or multi-use (1 to 100), expire (1 to 90 days) and are revocable; the link (`/sign-up?invite=<code>`) is
+  shown once. "Create account" links show only while `"open"`; existing accounts sign in in every mode. Every new
+  account gets a welcome email once its address is confirmed. Which mode Tallybin uses is Zach's call.
+- Switched off, not deleted: `CHECKOUT_ENABLED` in `wrangler.jsonc`. The MVP sets it to `"true"`. Tests run with it
+  on and `ACCESS_MODE` `"open"` (`vitest.config.ts`); `test/workers/access-mode.test.ts` changes the mode.
 - The privacy note on the home page promises what the code stores. Change them together.
 - The "who runs this" line under the form (`app/components/who-runs-this.tsx`) stays on every test page.
 - The form asks one question (`TRACKING_QUESTION` in `app/lib/waitlist.ts`), in the same words as the outreach note.
@@ -341,6 +349,9 @@ uses `ring-ring` (not `ring-ring/50`) so it stays visible.
   data collection off and events scrubbed; `Reply-To: SUPPORT_EMAIL`; the maintenance banner as a secret so it needs
   no code deploy; email alerts, counter and daily summary on the app's own Resend; the CI migration guard. Which
   Sentry account and the support promise are Zach's (queue G2, G3). (Session, 2026-12-15)
+- `ACCESS_MODE` (`open`, `invite`, `closed`) replaces `PUBLIC_SIGNUP`, with invite codes checked inside Better Auth
+  and made in `/admin`, and a welcome email after verification (app-first review, section 5, row 2). The template
+  default stays `"open"`; each app's mode is Zach's call. (Session, 2026-12-18)
 - Held majors: TypeScript 7 until typescript-eslint supports it, ESLint 10 until eslint-plugin-jsx-a11y does, and
   `@types/node` follows the Node runtime major (24). (Zach, 2026-12-04)
 - CI deploys the preview after every merge to `main`, with one long-lived Cloudflare API token per app repository
