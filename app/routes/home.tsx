@@ -1,5 +1,5 @@
 /** The landing page that tests demand: what the ledger will do, what it will cost, and an early-access list. */
-import { data, Form, useNavigation } from "react-router";
+import { data, Form, Link, useNavigation } from "react-router";
 
 import { FormAlert } from "~/components/form-alert";
 import { Turnstile } from "~/components/turnstile";
@@ -44,11 +44,11 @@ export async function action({ request, context }: Route.ActionArgs) {
 const STEPS = [
   {
     title: "Log it at the store",
-    body: "Add each purchase to a client: what you bought, where, what it cost and which card paid. Snap the receipt.",
+    body: "Add each purchase to a client: what you bought, where, what it cost and which card paid. Receipt photos are next.",
   },
   {
     title: "Mark what stays and what goes back",
-    body: "After the session, tick what the client kept. The rest lands on a returns list with its store, receipt and card.",
+    body: "After the session, tick what the client kept. The rest lands on one returns list with its store, card and return-by day.",
   },
   {
     title: "Bill the client",
@@ -65,12 +65,13 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
           Every bin you buy for a client, tracked: what, where, which card, and what goes back.
         </h1>
         <p className="max-w-xl text-lg text-muted-foreground">
-          A ledger for the product you buy on your clients&apos; behalf, so receipts, returns and refunds stop living in
-          your notes app.
+          A ledger for the product you buy on your clients&apos; behalf, so receipts and returns stop living in your
+          notes app.
         </p>
         <p className="max-w-xl rounded-lg border border-border bg-card p-4">
-          <strong className="font-semibold">{site.name} isn&apos;t built yet.</strong> This is an early-access list, so
-          we can find out whether organizers want it.
+          <strong className="font-semibold">{site.name} is in early access.</strong> A first version works: clients,
+          purchases, the returns list and what each client owes. It&apos;s free while we find out whether organizers
+          want it, and accounts are by invitation. Join the list to get one.
         </p>
         <Button asChild size="lg" variant="outline">
           <a href="#waitlist">Go to the early-access list</a>
@@ -79,7 +80,7 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
 
       <section className="flex flex-col gap-4" aria-labelledby="steps-heading">
         <h2 id="steps-heading" className="text-xl font-semibold">
-          How it will work
+          How it works
         </h2>
         <ol className="grid gap-4 md:grid-cols-3">
           {STEPS.map((step, index) => (
@@ -104,7 +105,9 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
           Planned price
         </h2>
         <p className="text-2xl font-semibold">$12 a month for your business</p>
-        <p className="max-w-xl text-muted-foreground">There is nothing to pay today, and joining the list is free.</p>
+        <p className="max-w-xl text-muted-foreground">
+          There is nothing to pay today: early access is free, and joining the list is free.
+        </p>
       </section>
 
       <section id="waitlist" className="flex max-w-xl scroll-mt-4 flex-col gap-5" aria-labelledby="waitlist-heading">
@@ -113,7 +116,7 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
         </h2>
         {actionData?.joined ? (
           <FormAlert tone="success" title="You're on the list">
-            Thank you. We&apos;ll email you if we build {site.name}.
+            Thank you. We&apos;ll email you about early access.
           </FormAlert>
         ) : (
           <WaitlistForm loaderData={loaderData} actionData={actionData} />
@@ -132,9 +135,9 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
             Please leave clients&apos; names and card numbers out of your answer.
           </p>
           <p>
-            <strong className="font-semibold text-foreground">Why:</strong> to decide whether to build {site.name}, and
-            to email you about it. We may quote answers without your name or business. We don&apos;t sell or share your
-            details. If we decide not to build it, we delete the list.
+            <strong className="font-semibold text-foreground">Why:</strong> to decide whether to keep building{" "}
+            {site.name}, and to email you about it. We may quote answers without your name or business. We don&apos;t
+            sell or share your details. If we stop, we delete the list.
           </p>
           <p>
             <strong className="font-semibold text-foreground">Also:</strong> we count page views by day and source,
@@ -142,8 +145,8 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
             delete it at the next visit to this site after a day. Cloudflare hosts this site and runs the spam check,
             and Resend sends our email. If you have an account, we count how many days you use it and note the last one,
             not what you do. Your account also holds what you enter in the ledger: clients&apos; nicknames and project
-            lines, card names (never card numbers) and the purchases you log. Only your account can see them, and they
-            go when the account goes.
+            lines, card names (never card numbers), the purchases you log and what you send through the feedback box.
+            Only your account can see them, and they go when the account goes.
           </p>
           <p>
             <strong className="font-semibold text-foreground">Deletion:</strong> email{" "}
@@ -152,7 +155,11 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
             </a>{" "}
             from the address you signed up with to see or delete what we hold. If you have an account, you can download
             your account&apos;s data or delete the account from your account page; deleting it removes the waitlist
-            entry with the same address too.
+            entry with the same address too. The{" "}
+            <Link to="/privacy" className="font-medium text-primary underline underline-offset-4">
+              privacy page
+            </Link>{" "}
+            lists everything an account stores.
           </p>
         </div>
       </section>

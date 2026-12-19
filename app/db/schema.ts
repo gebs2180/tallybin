@@ -65,6 +65,8 @@ export const client = sqliteTable(
     label: text("label").notNull(),
     project: text("project").notNull().default(""),
     archivedAt: integer("archived_at", { mode: "timestamp_ms" }),
+    /** Sample data added at first sign-in (app/lib/sample-data.server.ts); not counted as use. */
+    sample: integer("sample", { mode: "boolean" }).notNull().default(false),
     ...timestamps,
   },
   (table) => [index("client_user_id_idx").on(table.userId)],
@@ -84,6 +86,8 @@ export const card = sqliteTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     label: text("label").notNull(),
+    /** Sample data added at first sign-in (app/lib/sample-data.server.ts); not counted as use. */
+    sample: integer("sample", { mode: "boolean" }).notNull().default(false),
     ...timestamps,
   },
   (table) => [index("card_user_id_idx").on(table.userId)],
@@ -121,6 +125,8 @@ export const clientPurchase = sqliteTable(
     returnedOn: text("returned_on"),
     /** The day "Mark as invoiced" took it off what the client owes. */
     invoicedOn: text("invoiced_on"),
+    /** Sample data added at first sign-in (app/lib/sample-data.server.ts); not counted as use. */
+    sample: integer("sample", { mode: "boolean" }).notNull().default(false),
     ...timestamps,
   },
   (table) => [
@@ -128,6 +134,24 @@ export const clientPurchase = sqliteTable(
     index("client_purchase_user_id_status_idx").on(table.userId, table.status),
     index("client_purchase_card_id_idx").on(table.cardId),
   ],
+);
+
+/** What an organizer typed into the feedback box (/feedback). Emailed to ADMIN_EMAILS; deleted with the account. */
+export const feedback = sqliteTable(
+  "feedback",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    body: text("body").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [index("feedback_user_id_created_at_idx").on(table.userId, table.createdAt)],
 );
 
 /**

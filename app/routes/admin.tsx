@@ -147,6 +147,7 @@ function Usage({ usage }: { usage: LoaderData["usage"] }) {
     { label: "Active in the last 7 days", value: usage.activeLast7Days },
     { label: "Active in the last 30 days", value: usage.activeLast30Days },
     { label: "Active days, all accounts", value: usage.totalActiveDays },
+    { label: "Logged a real purchase within 14 days", value: usage.realPurchaseWithin14Days },
   ];
   return (
     <section className="flex flex-col gap-4" aria-labelledby="usage-heading">
@@ -156,6 +157,9 @@ function Usage({ usage }: { usage: LoaderData["usage"] }) {
         </h2>
         <p className="max-w-2xl text-sm text-muted-foreground">
           Counts only. An active day is a day (UTC) on which an account loaded a page signed in, your own included.
+          Sample data is left out of the rows. &ldquo;Logged a real purchase within 14 days&rdquo; is the pass
+          mark&apos;s count: accounts with a purchase that isn&apos;t sample data, logged within 14 days of the
+          account&apos;s creation.
         </p>
       </div>
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">

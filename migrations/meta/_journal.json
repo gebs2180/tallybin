@@ -50,6 +50,13 @@
       "when": 1797700589066,
       "tag": "0006_add_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797701601226,
+      "tag": "0007_ledger_sample_and_feedback",
+      "breakpoints": true
     }
   ]
 }

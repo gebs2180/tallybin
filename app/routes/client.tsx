@@ -4,6 +4,7 @@ import { data, Link, redirect, useFetcher } from "react-router";
 import { z } from "zod";
 
 import { FormAlert } from "~/components/form-alert";
+import { SampleNotice } from "~/components/sample-notice";
 import { LocalTodayInput, TextField, useLocalToday } from "~/components/ledger";
 import { TextLink } from "~/components/text-link";
 import { Button } from "~/components/ui/button";
@@ -48,7 +49,13 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
   if (!found) throw data(null, { status: 404 });
   const purchases = await listClientPurchases(mine, found.id);
   return {
-    client: { id: found.id, label: found.label, project: found.project, archived: found.archivedAt !== null },
+    client: {
+      id: found.id,
+      label: found.label,
+      project: found.project,
+      archived: found.archivedAt !== null,
+      sample: found.sample,
+    },
     purchases,
     today: utcToday(),
   };
@@ -139,6 +146,7 @@ export default function ClientPage({ loaderData }: Route.ComponentProps) {
       <p className="text-sm">
         <TextLink to="/dashboard">All clients</TextLink>
       </p>
+      {current.sample ? <SampleNotice /> : null}
       <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 flex-col gap-1">
           <h1 className="text-3xl font-semibold tracking-tight break-words">
@@ -429,7 +437,11 @@ function InvoicedRow({ row, today }: { row: Purchase; today: string }) {
   );
 }
 
-function ClientSettings({ current }: { current: { id: string; label: string; project: string; archived: boolean } }) {
+function ClientSettings({
+  current,
+}: {
+  current: { id: string; label: string; project: string; archived: boolean; sample: boolean };
+}) {
   const edit = useFetcher<typeof action>();
   const archive = useFetcher<typeof action>();
   const remove = useFetcher<typeof action>();

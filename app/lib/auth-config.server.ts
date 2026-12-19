@@ -17,6 +17,7 @@ import { passwordResetEmail, verificationEmail, welcomeEmail } from "./emails";
 import type { Mailer } from "./email.server";
 import { claimInvite, INVITE_FIELD, isInviteUsable } from "./invites.server";
 import { log, serializeError } from "./log.server";
+import { addSampleData } from "./sample-data.server";
 
 /** NIST SP 800-63B rev. 4: at least 15 characters for a password that is the only factor. */
 export const MIN_PASSWORD_LENGTH = 15;
@@ -124,13 +125,19 @@ export function createAuth({ db, config, mailer, waitUntil, appName }: AuthDeps)
       autoSignInAfterVerification: true,
       expiresIn: 60 * 60,
       // Once, when the address is first confirmed (Better Auth skips this for an address already confirmed).
-      afterEmailVerification: (user) =>
-        sendInBackground("welcome", () =>
+      afterEmailVerification: async (user) => {
+        // Sample data for the first screen, before the welcome email points at it. A failure here only loses the
+        // sample: the account and the sign-in go on.
+        await addSampleData(db, user.id).catch((error: unknown) => {
+          log.error("sample_data.failed", { error: serializeError(error) });
+        });
+        return sendInBackground("welcome", () =>
           mailer.send({
             to: user.email,
             ...welcomeEmail({ appName, url: `${config.appUrl}/dashboard`, canReply: Boolean(config.supportEmail) }),
           }),
-        ),
+        );
+      },
       sendVerificationEmail: ({ user, url }) =>
         sendInBackground("verification", () => mailer.send({ to: user.email, ...verificationEmail({ appName, url }) })),
     },

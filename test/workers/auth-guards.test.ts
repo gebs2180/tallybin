@@ -20,6 +20,9 @@ const routeModules = import.meta.glob<RouteModule>("/app/routes/*.{ts,tsx}", { e
 /** Routes anyone may call. Everything else needs a signed-in user. */
 const PUBLIC_ROUTES = new Set([
   "home",
+  // Plain pages: what is stored, and the terms.
+  "privacy",
+  "terms",
   "sign-in",
   "sign-up",
   "forgot-password",
@@ -40,6 +43,7 @@ const PROTECTED_PATHS: Record<string, string> = {
   "purchase-edit": "/purchases/guard-purchase",
   "to-return": "/to-return",
   cards: "/cards",
+  feedback: "/feedback",
   "checkout-success": "/checkout/success?session_id=cs_test_guard",
   account: "/account",
   "account.export-csv": "/account/export.csv",

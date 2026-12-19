@@ -74,7 +74,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <span>{site.name}</span>
               <span className="flex flex-wrap gap-3">
                 <SupportLink email={data?.supportEmail} />
+                {data?.user ? (
+                  <Link to="/feedback" className="underline underline-offset-4">
+                    Feedback
+                  </Link>
+                ) : null}
                 <PrivacyLink />
+                <Link to="/terms" className="underline underline-offset-4">
+                  Terms
+                </Link>
               </span>
             </p>
           </footer>
@@ -95,9 +103,12 @@ function useHomeTarget(hash = "") {
   return { pathname: "/", search: pathname === "/" ? search : "", hash };
 }
 
+/** The privacy page; on the home page, its own privacy note (keeping the query string, see useHomeTarget). */
 function PrivacyLink() {
+  const home = useHomeTarget("#privacy");
+  const onHome = useLocation().pathname === "/";
   return (
-    <Link to={useHomeTarget("#privacy")} className="underline underline-offset-4">
+    <Link to={onHome ? home : "/privacy"} className="underline underline-offset-4">
       Privacy
     </Link>
   );

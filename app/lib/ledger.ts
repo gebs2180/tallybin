@@ -4,7 +4,7 @@
  */
 import { z } from "zod";
 
-import type { ClientPurchaseStatus } from "~/db/schema";
+import type { ClientPurchaseStatus } from "../db/schema";
 
 export const STATUS_LABEL: Record<ClientPurchaseStatus, string> = {
   undecided: "Undecided",

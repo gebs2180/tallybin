@@ -27,6 +27,7 @@ import * as cards from "~/routes/cards";
 import * as checkoutSuccess from "~/routes/checkout-success";
 import * as clientPage from "~/routes/client";
 import * as dashboard from "~/routes/dashboard";
+import * as feedback from "~/routes/feedback";
 import * as purchaseEdit from "~/routes/purchase-edit";
 import * as purchaseNew from "~/routes/purchase-new";
 import * as toReturn from "~/routes/to-return";
@@ -184,6 +185,18 @@ const TABLES: { [K in UserOwnedTableName]: TableCase<(typeof USER_OWNED_TABLES)[
       expect((await toReturn.loader(args(get("/to-return", bob.cookie)))).rows).toEqual([]);
       const dashboardTotals = await dashboard.loader(args(get("/dashboard", bob.cookie)));
       expect(dashboardTotals.clients.every((row) => row.owesCents === 0)).toBe(true);
+    },
+  },
+  feedback: {
+    row: (userId) => ({ id: crypto.randomUUID(), userId, body: "Alice's feedback" }),
+    change: { body: "changed" },
+    async routes({ bob }) {
+      // Write-only: no page shows it. Bob's message is his own row.
+      await feedback.action(args(post("/feedback", { body: "Bob's feedback" }, bob.cookie)));
+      const bobs = await ownedBy(createAppContext().app.db, bob.id).select(schema.feedback, {
+        body: schema.feedback.body,
+      });
+      expect(bobs).toEqual([{ body: "Bob's feedback" }]);
     },
   },
   note: {

@@ -1,12 +1,16 @@
 /** The owner's usage counts for /admin (requireAdmin guards the page): counts across all users, nothing else. */
-import { count, countDistinct, eq, getTableName, gte } from "drizzle-orm";
+import { and, count, countDistinct, eq, getTableName, gte, sql } from "drizzle-orm";
+import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import type { Database } from "../db/client.server";
 import { USER_OWNED_TABLES, type OwnedTable } from "../db/owned.server";
-import { user, userActivity } from "../db/schema";
+import { clientPurchase, user, userActivity } from "../db/schema";
 import { utcDay } from "./activity.server";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The first-version pass mark's window: a real purchase within this many days of the account's creation. */
+export const PASS_MARK_DAYS = 14;
 
 /** Accounts by how many days they've been active. "0" is an account that never loaded a page signed in. */
 export const ACTIVE_DAY_BUCKETS = [
@@ -30,7 +34,7 @@ export async function usageCounts(db: Database, now = Date.now()) {
       .where(gte(userActivity.lastActiveDay, sinceDay(days)))
       .get();
 
-  const [accounts, confirmed, today, week, month, byDays, tables] = await Promise.all([
+  const [accounts, confirmed, today, week, month, byDays, tables, passMark] = await Promise.all([
     db.select({ total: count() }).from(user).get(),
     db.select({ total: count() }).from(user).where(eq(user.emailVerified, true)).get(),
     activeSince(1),
@@ -42,13 +46,28 @@ export async function usageCounts(db: Database, now = Date.now()) {
       .groupBy(userActivity.activeDays),
     Promise.all(
       Object.values(USER_OWNED_TABLES).map(async (table: OwnedTable) => {
+        // Sample data (app/lib/sample-data.server.ts) isn't use: leave it out.
+        const sample = (table as OwnedTable & { sample?: SQLiteColumn }).sample;
         const row = await db
           .select({ rows: count(), owners: countDistinct(table.userId) })
           .from(table)
+          .where(sample ? eq(sample, false) : undefined)
           .get();
         return { table: getTableName(table), rows: row?.rows ?? 0, accounts: row?.owners ?? 0 };
       }),
     ),
+    // Accounts that logged a real (not sample) purchase within PASS_MARK_DAYS of being created.
+    db
+      .select({ total: countDistinct(clientPurchase.userId) })
+      .from(clientPurchase)
+      .innerJoin(user, eq(user.id, clientPurchase.userId))
+      .where(
+        and(
+          eq(clientPurchase.sample, false),
+          sql`${clientPurchase.createdAt} <= ${user.createdAt} + ${PASS_MARK_DAYS * DAY_MS}`,
+        ),
+      )
+      .get(),
   ]);
 
   const total = accounts?.total ?? 0;
@@ -72,5 +91,6 @@ export async function usageCounts(db: Database, now = Date.now()) {
     totalActiveDays: byDays.reduce((sum, row) => sum + row.activeDays * row.accounts, 0),
     activeDays,
     tables,
+    realPurchaseWithin14Days: passMark?.total ?? 0,
   };
 }

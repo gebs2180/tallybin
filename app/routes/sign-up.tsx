@@ -143,6 +143,17 @@ export default function SignUp({ loaderData }: Route.ComponentProps) {
         <Button type="submit" size="lg" disabled={submitting}>
           {submitting ? "Creating account…" : "Create account"}
         </Button>
+        <p className="text-sm text-muted-foreground">
+          Creating an account means you accept the{" "}
+          <TextLink to="/terms" target="_blank" rel="noreferrer">
+            terms
+          </TextLink>
+          . The{" "}
+          <TextLink to="/privacy" target="_blank" rel="noreferrer">
+            privacy page
+          </TextLink>{" "}
+          says what we store.
+        </p>
       </form>
     </AuthLayout>
   );

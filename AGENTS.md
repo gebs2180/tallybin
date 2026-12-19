@@ -32,10 +32,21 @@ section 3, "Tallybin").
   (`hasLongDigitRun`).
 - "Today" for "returned on" and "invoiced on" is the device's day, sent with the form and accepted within a day of
   UTC's (`localToday`).
+- Sample data (`app/lib/sample-data.server.ts`): one client with six purchases and two cards, added when an
+  account's address is confirmed (`afterEmailVerification` in `auth-config.server.ts`), never to an account that
+  has clients. Rows carry `sample = true`; the admin counts leave them out, and "Clear sample data" (dashboard
+  action `clear-sample`) removes them, keeping a sample client or card that a real purchase uses.
+- Feedback (`/feedback`, table `feedback`): saved, and emailed to `ADMIN_EMAILS` with the sender's address through
+  `getMailer`; ten a day per account.
+- `/privacy` lists everything an account stores and `/terms` is the short early-access terms. Both promise what the
+  code does: change them with the schema, together with the home page's privacy note.
+- `/admin` adds the pass mark's count: accounts that logged a real (not sample) purchase within 14 days of being
+  created (`realPurchaseWithin14Days`, `app/lib/usage.server.ts`).
 
 ## Landing page phase
 
-The app is only a landing page and early-access list that tests demand among professional organizers. The test
+The landing page and early-access list test demand among professional organizers; the first version (the ledger,
+above) is open to invited accounts on preview. The test
 plan is `docs/tests/2026-12-organizer-ledger-test-plan.md` in `gebs2180/autonomy`. No ads; Zach sends every note.
 
 - `/` (`app/routes/home.tsx`) is the landing page. The waitlist is saved by `app/lib/waitlist.server.ts`: honeypot,
@@ -395,6 +406,11 @@ uses `ring-ring` (not `ring-ring/50`) so it stays visible.
   `/dashboard` became the client list; the template's notes UI is gone and the `note` table stays, unused, rather than
   ship a destructive migration. "Mark as invoiced" marks only the items the page showed, so an item kept since the
   copy isn't swept in. (Session, 2026-12-19)
+- Sample data is added when the address is confirmed (the first sign-in, since confirming signs the user in), and
+  flagged per row rather than tracked per account, so clearing it is one query and the pass-mark counts skip it.
+  Feedback reaches Zach by email, not in `/admin`, which keeps showing counts only. The terms promise 30 days'
+  notice by email before Tallybin stops, as the app-first review's "Real customer data" section proposes; the terms
+  and privacy wording are Zach's to change. (Session, 2026-12-19)
 - Held majors: TypeScript 7 until typescript-eslint supports it, ESLint 10 until eslint-plugin-jsx-a11y does, and
   `@types/node` follows the Node runtime major (24). (Zach, 2026-12-04)
 - CI deploys the preview after every merge to `main`, with one long-lived Cloudflare API token per app repository

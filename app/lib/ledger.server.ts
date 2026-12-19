@@ -5,8 +5,8 @@
  */
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 
-import type { OwnedQueries } from "~/db/owned.server";
-import { card, client, clientPurchase } from "~/db/schema";
+import type { OwnedQueries } from "../db/owned.server";
+import { card, client, clientPurchase } from "../db/schema";
 
 import { daysBetween, isCalendarDay, PurchaseInput, type PurchaseFields } from "./ledger";
 
@@ -35,6 +35,7 @@ export async function listClients(mine: OwnedQueries) {
         label: client.label,
         project: client.project,
         archivedAt: client.archivedAt,
+        sample: client.sample,
       })
       .orderBy(desc(client.updatedAt))
       .limit(PAGE_LIMIT),
@@ -66,7 +67,13 @@ export async function findClient(mine: OwnedQueries, clientId: string) {
   return mine
     .select(
       client,
-      { id: client.id, label: client.label, project: client.project, archivedAt: client.archivedAt },
+      {
+        id: client.id,
+        label: client.label,
+        project: client.project,
+        archivedAt: client.archivedAt,
+        sample: client.sample,
+      },
       eq(client.id, clientId),
     )
     .get();

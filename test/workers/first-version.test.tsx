@@ -1,0 +1,249 @@
+/** The first version's "always in" items beyond the ledger: sample data, the feedback box, privacy and terms. */
+import { renderToString } from "react-dom/server";
+import { createRoutesStub } from "react-router";
+import { eq } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+
+import { ownedBy } from "~/db/owned.server";
+import { card, client, clientPurchase, feedback, user } from "~/db/schema";
+import { createAuth } from "~/lib/auth-config.server";
+import type { EmailMessage } from "~/lib/email.server";
+import { listClients } from "~/lib/ledger.server";
+import { addSampleData, clearSampleData, hasSampleData } from "~/lib/sample-data.server";
+import { usageCounts } from "~/lib/usage.server";
+import * as dashboard from "~/routes/dashboard";
+import * as feedbackRoute from "~/routes/feedback";
+import Privacy from "~/routes/privacy";
+import Terms from "~/routes/terms";
+
+import { APP_URL, createAppContext, createSignedInUser, get, post, routeArgs, testEnv } from "./helpers";
+
+function args(request: Request) {
+  const { context, app } = createAppContext();
+  const pending: Promise<unknown>[] = [];
+  app.ctx = { waitUntil: (promise: Promise<unknown>) => void pending.push(promise) } as unknown as ExecutionContext;
+  return { args: routeArgs(request, context) as never, settle: () => Promise.all(pending) };
+}
+
+let count = 0;
+const newUser = () => createSignedInUser(`first-version-${++count}-${crypto.randomUUID()}@example.test`);
+
+describe("sample data", () => {
+  it("is added when the address is confirmed, and only then", async () => {
+    const { app } = createAppContext(testEnv());
+    const sent: EmailMessage[] = [];
+    const pending: Promise<unknown>[] = [];
+    const auth = createAuth({
+      db: app.db,
+      config: app.config,
+      mailer: { send: (message) => Promise.resolve(void sent.push(message)) },
+      waitUntil: (promise) => void pending.push(promise),
+      appName: "Test App",
+    });
+    const email = `sample-${crypto.randomUUID()}@example.test`;
+    const signUp = await auth.handler(
+      new Request(`${APP_URL}/api/auth/sign-up/email`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Origin: APP_URL, "CF-Connecting-IP": "198.51.100.77" },
+        body: JSON.stringify({ name: "Organizer", email, password: `long-enough-password-${email}` }),
+      }),
+    );
+    expect(signUp.status).toBe(200);
+    await Promise.all(pending);
+    const row = await app.db.select({ id: user.id }).from(user).where(eq(user.email, email)).get();
+    const userId = row?.id ?? "";
+    expect(await hasSampleData(ownedBy(app.db, userId))).toBe(false);
+
+    const link = new URL(/(http\S+verify-email\S+)/.exec(sent[0]?.text ?? "")?.[1] ?? "");
+    await auth.handler(new Request(`${APP_URL}${link.pathname}${link.search}`));
+    await Promise.all(pending);
+    const clients = await listClients(ownedBy(app.db, userId));
+    expect(clients).toHaveLength(1);
+    expect(clients[0]).toMatchObject({ sample: true, purchases: 6, toReturn: 2, owesCents: 8994 + 3198 + 1899 });
+
+    // Confirming again adds nothing more.
+    await auth.handler(new Request(`${APP_URL}${link.pathname}${link.search}`));
+    expect(await listClients(ownedBy(app.db, userId))).toHaveLength(1);
+  });
+
+  it("is never added to an account that already has clients", async () => {
+    const someone = await newUser();
+    const { app } = createAppContext();
+    await ownedBy(app.db, someone.id).insert(client, { label: "Real client" });
+    await addSampleData(app.db, someone.id);
+    expect(await hasSampleData(ownedBy(app.db, someone.id))).toBe(false);
+  });
+
+  it("isn't counted as use", async () => {
+    const someone = await newUser();
+    const { app } = createAppContext();
+    const before = await usageCounts(app.db);
+    await addSampleData(app.db, someone.id);
+    const after = await usageCounts(app.db);
+    expect(after.tables).toEqual(before.tables);
+    expect(after.realPurchaseWithin14Days).toBe(before.realPurchaseWithin14Days);
+
+    // A real purchase on the sample client counts.
+    const sampleClient = (await listClients(ownedBy(app.db, someone.id)))[0];
+    await ownedBy(app.db, someone.id).insert(clientPurchase, {
+      clientId: sampleClient?.id ?? "",
+      item: "Real bins",
+      costCents: 500,
+      boughtOn: "2026-12-19",
+    });
+    const real = await usageCounts(app.db);
+    expect(real.realPurchaseWithin14Days - before.realPurchaseWithin14Days).toBe(1);
+    expect(real.tables.find((row) => row.table === "client_purchase")?.rows).toBe(
+      (before.tables.find((row) => row.table === "client_purchase")?.rows ?? 0) + 1,
+    );
+  });
+
+  it("counts a real purchase toward the pass mark only within 14 days of the account", async () => {
+    const someone = await newUser();
+    const { app } = createAppContext();
+    const before = await usageCounts(app.db);
+    const clientId = crypto.randomUUID();
+    await ownedBy(app.db, someone.id).insert(client, { id: clientId, label: "Late client" });
+    const created = (await app.db.select({ at: user.createdAt }).from(user).where(eq(user.id, someone.id)).get())?.at;
+    await ownedBy(app.db, someone.id).insert(clientPurchase, {
+      clientId,
+      item: "Late bins",
+      costCents: 500,
+      boughtOn: "2026-12-19",
+      createdAt: new Date((created?.getTime() ?? 0) + 15 * 24 * 60 * 60 * 1000),
+    });
+    expect((await usageCounts(app.db)).realPurchaseWithin14Days).toBe(before.realPurchaseWithin14Days);
+  });
+
+  it("clears, keeping a sample client or card that a real purchase uses", async () => {
+    const someone = await newUser();
+    const { app } = createAppContext();
+    const mine = ownedBy(app.db, someone.id);
+    await addSampleData(app.db, someone.id);
+    const sampleClient = (await listClients(mine))[0]?.id ?? "";
+    const sampleCards = await mine.select(card, { id: card.id, label: card.label });
+    const realClient = crypto.randomUUID();
+    await mine.insert(client, { id: realClient, label: "Real client" });
+    await mine.insert(clientPurchase, {
+      clientId: realClient,
+      item: "Real bins",
+      costCents: 500,
+      boughtOn: "2026-12-19",
+      cardId: sampleCards[0]?.id ?? null,
+    });
+
+    const result = await dashboard.action(
+      routeArgs(post("/dashboard", { intent: "clear-sample" }, someone.cookie), createAppContext().context),
+    );
+    expect(result).toMatchObject({ intent: "clear-sample" });
+    expect(await mine.select(clientPurchase, { item: clientPurchase.item })).toEqual([{ item: "Real bins" }]);
+    expect((await mine.select(client, { id: client.id })).map((row) => row.id)).toEqual([realClient]);
+    expect(await mine.select(card, { id: card.id, sample: card.sample })).toEqual([
+      { id: sampleCards[0]?.id, sample: false },
+    ]);
+    expect(await hasSampleData(mine)).toBe(false);
+    expect(sampleClient).not.toBe("");
+
+    // Running it again changes nothing.
+    await clearSampleData(app.db, someone.id);
+    expect(await mine.select(clientPurchase, { item: clientPurchase.item })).toHaveLength(1);
+  });
+
+  it("keeps the sample client a real purchase uses, as the user's own", async () => {
+    const someone = await newUser();
+    const { app } = createAppContext();
+    const mine = ownedBy(app.db, someone.id);
+    await addSampleData(app.db, someone.id);
+    const sampleClient = (await listClients(mine))[0]?.id ?? "";
+    await mine.insert(clientPurchase, {
+      clientId: sampleClient,
+      item: "Real bins",
+      costCents: 500,
+      boughtOn: "2026-12-19",
+    });
+    await clearSampleData(app.db, someone.id);
+    expect(await mine.select(client, { id: client.id, sample: client.sample })).toEqual([
+      { id: sampleClient, sample: false },
+    ]);
+    expect(await hasSampleData(mine)).toBe(false);
+  });
+
+  it("shows a notice on the client list while it's there", async () => {
+    const someone = await newUser();
+    const { app } = createAppContext();
+    await addSampleData(app.db, someone.id);
+    const view = await dashboard.loader(routeArgs(get("/dashboard", someone.cookie), createAppContext().context));
+    expect(view.sample).toBe(true);
+    await clearSampleData(app.db, someone.id);
+    const after = await dashboard.loader(routeArgs(get("/dashboard", someone.cookie), createAppContext().context));
+    expect(after.sample).toBe(false);
+  });
+});
+
+describe("feedback", () => {
+  it("is saved and emailed to the owner, with the sender's address", async () => {
+    const someone = await newUser();
+    const { args: routeArguments, settle } = args(
+      post("/feedback", { body: "  The return list needs a store filter. " }, someone.cookie),
+    );
+    const result = await feedbackRoute.action(routeArguments);
+    await settle();
+    expect(result).toEqual({ sent: true, error: null });
+    const { app } = createAppContext();
+    expect(await ownedBy(app.db, someone.id).select(feedback, { body: feedback.body })).toEqual([
+      { body: "The return list needs a store filter." },
+    ]);
+  });
+
+  it("refuses an empty or very long message, and more than ten a day", async () => {
+    const someone = await newUser();
+    for (const body of ["   ", "x".repeat(2001)]) {
+      const { args: routeArguments } = args(post("/feedback", { body }, someone.cookie));
+      expect(await feedbackRoute.action(routeArguments)).toMatchObject({ init: { status: 400 } });
+    }
+    for (let sent = 0; sent < 10; sent++) {
+      const { args: routeArguments, settle } = args(post("/feedback", { body: `note ${sent}` }, someone.cookie));
+      expect(await feedbackRoute.action(routeArguments)).toEqual({ sent: true, error: null });
+      await settle();
+    }
+    const { args: routeArguments } = args(post("/feedback", { body: "one more" }, someone.cookie));
+    expect(await feedbackRoute.action(routeArguments)).toMatchObject({ init: { status: 429 } });
+  });
+
+  it("is deleted with the account's other rows", async () => {
+    const someone = await newUser();
+    const { app } = createAppContext();
+    await ownedBy(app.db, someone.id).insert(feedback, { body: "goes with the account" });
+    await app.db.delete(user).where(eq(user.id, someone.id));
+    expect(await app.db.select().from(feedback).where(eq(feedback.userId, someone.id))).toEqual([]);
+  });
+});
+
+describe("privacy and terms", () => {
+  const render = (Component: () => React.ReactElement, path: string) => {
+    const Stub = createRoutesStub([{ path, Component }]);
+    return renderToString(<Stub initialEntries={[path]} />);
+  };
+
+  it("the privacy page names every kind of data an account stores", () => {
+    const html = render(Privacy, "/privacy");
+    for (const words of [
+      "password",
+      "network address",
+      "nicknames",
+      "never card numbers",
+      "sample client",
+      "feedback box",
+      "How many days",
+      "Cloudflare",
+      "Resend",
+      "30 days",
+    ]) {
+      expect(html, words).toContain(words);
+    }
+  });
+
+  it("the terms say early access is free", () => {
+    expect(render(Terms, "/terms")).toContain("Early access is free.");
+  });
+});

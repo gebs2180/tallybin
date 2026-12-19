@@ -21,7 +21,7 @@ import { and, eq, type SQL } from "drizzle-orm";
 import type { SelectedFields, SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
 
 import type { Database } from "./client.server";
-import { card, client, clientPurchase, note, purchase, userActivity } from "./schema";
+import { card, client, clientPurchase, feedback, note, purchase, userActivity } from "./schema";
 
 /**
  * Every table whose rows belong to a user, keyed by its export name in schema.ts. Better Auth's own tables (session, account) are
@@ -35,6 +35,8 @@ export const USER_OWNED_TABLES = {
   client,
   card,
   clientPurchase,
+  /** What the user sent through the feedback box. */
+  feedback,
   /** The template's example table; no page uses it in Tallybin. */
   note,
   /** Rows are written by the Stripe webhook; users only read them. `user_id` is set null when a user is deleted. */
