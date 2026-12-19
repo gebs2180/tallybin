@@ -30,8 +30,9 @@
     "APP_URL": "http://localhost:5173",
     "EMAIL_FROM": "Tallybin <onboarding@resend.dev>",
     "STRIPE_ALLOW_LIVE_KEYS": "false",
-    // Landing page only: public sign-up and the checkout UI stay off until the MVP.
-    "PUBLIC_SIGNUP": "false",
+    // Landing page only: sign-up is closed and the checkout UI stays off until the MVP. ACCESS_MODE is who may
+    // sign up: "open" (anyone), "invite" (a code from /admin) or "closed".
+    "ACCESS_MODE": "closed",
     "CHECKOUT_ENABLED": "false",
     // The Turnstile widget's site key (public, not a secret). Empty only when TURNSTILE_SECRET_KEY is empty too.
     "TURNSTILE_SITE_KEY": "",
@@ -96,8 +97,9 @@
         "APP_URL": "https://tallybin.autoshed.app",
         "EMAIL_FROM": "Tallybin <noreply@autoshed.app>",
         "STRIPE_ALLOW_LIVE_KEYS": "false",
-        // Landing page only: public sign-up and the checkout UI stay off until the MVP.
-        "PUBLIC_SIGNUP": "false",
+        // Landing page only: sign-up is closed and the checkout UI stays off until the MVP. ACCESS_MODE is who may
+        // sign up: "open" (anyone), "invite" (a code from /admin) or "closed".
+        "ACCESS_MODE": "closed",
         "CHECKOUT_ENABLED": "false",
         // The Turnstile widget's site key (public, not a secret). Empty only when TURNSTILE_SECRET_KEY is empty too.
         "TURNSTILE_SITE_KEY": "0x4AAAAAAGnCBuhhTzSViu2c",
@@ -144,8 +146,9 @@
         "EMAIL_FROM": "Tallybin <noreply@REPLACE_ME.example>",
         // Live Stripe keys stay refused unless this is "true". Only Zach flips it, at launch.
         "STRIPE_ALLOW_LIVE_KEYS": "false",
-        // Landing page only: public sign-up and the checkout UI stay off until the MVP.
-        "PUBLIC_SIGNUP": "false",
+        // Landing page only: sign-up is closed and the checkout UI stays off until the MVP. ACCESS_MODE is who may
+        // sign up: "open" (anyone), "invite" (a code from /admin) or "closed".
+        "ACCESS_MODE": "closed",
         "CHECKOUT_ENABLED": "false",
         // The Turnstile widget's site key (public, not a secret). Empty only when TURNSTILE_SECRET_KEY is empty too.
         "TURNSTILE_SITE_KEY": "",

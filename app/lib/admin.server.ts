@@ -1,6 +1,7 @@
 /**
- * The owner-only pages. Every loader AND action under /admin calls `requireAdmin`: signed in, with a confirmed
- * address that is listed in ADMIN_EMAILS.
+ * The owner-only pages. Every loader AND action under /admin calls `requireAdmin`: the visitor is signed in with a
+ * confirmed address that is listed in ADMIN_EMAILS. /admin shows usage counts and the waitlist always, and invites
+ * while sign-up is by invite.
  */
 import { count, desc, sum } from "drizzle-orm";
 import { data, type RouterContextProvider } from "react-router";

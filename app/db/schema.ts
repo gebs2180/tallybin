@@ -25,7 +25,10 @@ const timestamps = {
     .$onUpdateFn(() => new Date()),
 };
 
-/** Example app table: short notes owned by a user. Copy this shape for new tables. */
+/**
+ * Example app table: short notes owned by a user. Copy this shape for new tables, and list user-owned ones in
+ * USER_OWNED_TABLES (./owned.server.ts): routes read and write them through `ownedBy`.
+ */
 export const note = sqliteTable(
   "note",
   {
@@ -176,3 +179,48 @@ export const emailSendCount = sqliteTable("email_send_count", {
   /** Set once the day's quota warning has gone out, so it goes out once. */
   warned: integer("warned", { mode: "boolean" }).notNull().default(false),
 });
+
+/**
+ * Invite codes for ACCESS_MODE "invite" (app/lib/invites.server.ts). The owner makes and revokes them in /admin.
+ * Only a hash of the code is stored: the link is shown once, when it is made.
+ */
+export const invite = sqliteTable("invite", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID()),
+  /** SHA-256 of the code, hex. */
+  codeHash: text("code_hash").notNull().unique(),
+  /** The owner's note on who it's for, e.g. "Replies to the first note". Never shown to invitees. */
+  label: text("label").notNull(),
+  /** The code's first characters, so the owner can tell links apart in /admin. */
+  hint: text("hint").notNull(),
+  /** How many accounts the code may create. */
+  maxUses: integer("max_uses").notNull(),
+  uses: integer("uses").notNull().default(0),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  revokedAt: integer("revoked_at", { mode: "timestamp_ms" }),
+  createdAt: integer("created_at", { mode: "timestamp_ms" })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
+/**
+ * How many days each user has used the app (app/lib/activity.server.ts): a count and the last day, nothing about
+ * what they did. An active day is a UTC day on which they loaded a page signed in. Read as counts in /admin.
+ */
+export const userActivity = sqliteTable(
+  "user_activity",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
+      .notNull()
+      .unique()
+      .references(() => user.id, { onDelete: "cascade" }),
+    activeDays: integer("active_days").notNull(),
+    /** "YYYY-MM-DD", UTC: the last day counted, so a day is counted once. */
+    lastActiveDay: text("last_active_day").notNull(),
+  },
+  (table) => [index("user_activity_last_active_day_idx").on(table.lastActiveDay)],
+);

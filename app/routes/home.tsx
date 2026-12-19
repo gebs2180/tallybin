@@ -139,14 +139,17 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
           <p>
             <strong className="font-semibold text-foreground">Also:</strong> we count page views by day and source,
             without cookies. To stop spam, we keep a scrambled form of your network address when you use the form, and
-            delete it at the next visit to this site after a day. Cloudflare hosts this site and runs the spam check.
+            delete it at the next visit to this site after a day. Cloudflare hosts this site and runs the spam check. If
+            you have an account, we count how many days you use it and note the last one, not what you do.
           </p>
           <p>
             <strong className="font-semibold text-foreground">Deletion:</strong> email{" "}
             <a className="font-medium text-primary underline underline-offset-4" href={`mailto:${PRIVACY_EMAIL}`}>
               {PRIVACY_EMAIL}
             </a>{" "}
-            from the address you signed up with to see or delete what we hold.
+            from the address you signed up with to see or delete what we hold. If you have an account, you can download
+            your account&apos;s data or delete the account from your account page; deleting it removes the waitlist
+            entry with the same address too.
           </p>
         </div>
       </section>

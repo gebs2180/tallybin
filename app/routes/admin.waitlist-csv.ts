@@ -6,7 +6,9 @@ import type { Route } from "./+types/admin.waitlist-csv";
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   await requireAdmin(request, context);
-  return new Response(waitlistCsv(await listWaitlist(getApp(context).db)), {
+  // Tallybin's waitlist has no switch: the export is there whatever ACCESS_MODE says.
+  const { db } = getApp(context);
+  return new Response(waitlistCsv(await listWaitlist(db)), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": 'attachment; filename="waitlist.csv"',

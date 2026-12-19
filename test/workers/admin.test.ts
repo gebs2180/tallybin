@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
-import { pageView, waitlist } from "~/db/schema";
+import { pageView, user, waitlist } from "~/db/schema";
 import { waitlistCsv } from "~/lib/admin.server";
 import { getAuth } from "~/lib/auth.server";
 import * as admin from "~/routes/admin";
@@ -37,10 +37,23 @@ describe("admin access", () => {
       { day: "2026-12-06", utmSource: "ads", views: 20 },
     ]);
     await app.db.insert(waitlist).values({ email: "counted@organizer.test", utmSource: "direct-note" });
-    const result = await admin.loader(routeArgs(get("/admin", cookie), context));
+    const result = (await admin.loader(routeArgs(get("/admin", cookie), context))).waitlist;
     expect(result.stats).toContainEqual({ source: "ads", views: 50, signups: 1 });
     expect(result.stats).toContainEqual({ source: "direct-note", views: 0, signups: 1 });
     expect(result.rows.map((row) => row.email)).toContain("counted@organizer.test");
+  });
+
+  it("turns away a listed address that isn't confirmed", async () => {
+    const { cookie } = await owner;
+    const { context, app } = createAppContext();
+    await app.db.update(user).set({ emailVerified: false }).where(eq(user.email, ADMIN));
+    try {
+      expect(await thrownBy(() => admin.loader(routeArgs(get("/admin", cookie), context)))).toMatchObject({
+        init: { status: 404 },
+      });
+    } finally {
+      await app.db.update(user).set({ emailVerified: true }).where(eq(user.email, ADMIN));
+    }
   });
 
   it("deletes a row only for a form sent from this origin", async () => {
@@ -102,7 +115,7 @@ describe("admin access", () => {
 });
 
 describe("the account scripts/create-admin.ts makes", () => {
-  it("can sign in while public sign-up is off, and a rerun replaces its password", async () => {
+  it("can sign in while sign-up is closed, and a rerun replaces its password", async () => {
     const { app } = createAppContext();
     const auth = getAuth(app);
     const { hashPassword } = await import("better-auth/crypto");

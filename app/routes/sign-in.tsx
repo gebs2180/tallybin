@@ -23,6 +23,7 @@ export function meta(_: Route.MetaArgs) {
 const NOTICES: Record<string, string> = {
   "password-reset": "Your password was changed. Sign in with the new one.",
   "signed-out": "You're signed out.",
+  "account-deleted": "Your account and everything in it are deleted.",
 };
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -30,7 +31,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const redirectTo = safeRedirectPath(url.searchParams.get("redirectTo"));
   if (await getOptionalUser(request, context)) throw redirect(redirectTo);
   const notice = NOTICES[url.searchParams.get("notice") ?? ""] ?? null;
-  return { redirectTo, notice, publicSignup: getApp(context).config.features.publicSignup };
+  return { redirectTo, notice, publicSignup: getApp(context).config.features.access === "open" };
 }
 
 export default function SignIn({ loaderData }: Route.ComponentProps) {

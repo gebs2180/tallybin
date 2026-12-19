@@ -87,9 +87,11 @@ bookmark above.
 
 ## Landing page phase: the short path
 
-While the app is a landing page and waitlist, checkout and public sign-up are off, so Stripe and Resend aren't
-needed: skip steps 4 and 5 and use the stand-ins under "Without Stripe or Resend" in step 6. Do steps 1 to 3,
-then 3a, 6 (including its two extra secrets), 7, 7a and 8.
+While the app is a landing page and waitlist, checkout is off and sign-up is closed (`ACCESS_MODE` `"closed"` in
+`wrangler.jsonc`), so Stripe and Resend aren't needed: skip steps 4 and 5 and use the stand-ins under "Without
+Stripe or Resend" in step 6. Do steps 1 to 3, then 3a, 6 (including its two extra secrets), 7, 7a and 8. A first
+version that people are invited into sets `ACCESS_MODE` to `"invite"` instead: make each invite link in `/admin`
+after step 7a.
 
 ## 3a. Turnstile widget (Zach)
 
@@ -256,9 +258,9 @@ The first deploy of a host also adds it to the lab's health check: a session add
 
 ## 7a. Create your admin account (Zach)
 
-Public sign-up is off, so this writes the account straight into the database. It asks for your address (the one in
-`ADMIN_EMAILS`) and a password of at least 15 characters, which isn't shown or saved in plain text. Running it again
-resets the password:
+Sign-up isn't open (`ACCESS_MODE` is `"closed"` or `"invite"`), so this writes the account straight into the
+database. It asks for your address (the one in `ADMIN_EMAILS`) and a password of at least 15 characters, which isn't
+shown or saved in plain text. Running it again resets the password:
 
 ```powershell
 npm.cmd run admin:create -- --env preview
@@ -287,9 +289,13 @@ Then check the landing page by hand in a browser:
    join the list with a test address and a test answer.
 2. Sign in at `/sign-in?redirectTo=%2Fadmin` (step 7a). The row is there under `direct-note`, with its answer and a view
    counted.
-3. Delete the test row, and check that `/sign-up` answers "Page not found".
+3. Delete the test row. With `ACCESS_MODE` `"closed"`, check that `/sign-up` answers "Page not found".
 
-The checkout and sign-up checks come back with the MVP, when `CHECKOUT_ENABLED` and `PUBLIC_SIGNUP` are `"true"`.
+With `ACCESS_MODE` `"invite"`: in `/admin`, make an invite link (1 use, 1 day), open it in a private window and sign
+up with a test address. Confirm the address, check the welcome email arrives, and that the invite now shows
+"used up". Then delete the test account from its account page.
+
+The checkout checks come back with the MVP, when `CHECKOUT_ENABLED` is `"true"`.
 
 ## Before launch (Zach, after Gate 0)
 
