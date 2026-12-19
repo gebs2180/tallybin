@@ -12,6 +12,27 @@ A small full-stack web app that runs on Cloudflare Workers: server-rendered Reac
 a D1 (SQLite) database and Stripe Checkout in test mode. It started as a copy of `gebs2180/app-template`.
 Plans and decisions live in `gebs2180/autonomy`.
 
+## The ledger (first version)
+
+The one job: an organizer logs what she buys for each client, ticks what the client kept, and sees what goes back and
+what the client owes. Scope is the app-first review (`gebs2180/autonomy`, `docs/reviews/2026-12-14-app-first-plan.md`,
+section 3, "Tallybin").
+
+- Tables (`app/db/schema.ts`): `client` (label, project, `archived_at`), `card` (a typed label) and `client_purchase`
+  (item, store, `cost_cents`, card, `bought_on`, status `undecided` / `kept` / `to_return` / `returned`, `return_by`,
+  `returned_on`, `invoiced_on`). All three are in `USER_OWNED_TABLES`. Dates are calendar days (`YYYY-MM-DD`).
+- Reads and writes: `app/lib/ledger.server.ts`, always through `ownedBy`. A client or card named by a form is looked
+  up through it before a purchase points at it (`addPurchase`, `updatePurchase`, `cardIdFor`). Shared rules (card
+  label, cost, dates, invoice text): `app/lib/ledger.ts`.
+- Pages: `/dashboard` (clients, the to-return count, new client), `/clients/:clientId` (purchases by day, quick
+  status, "Still to return", "Client owes you for product" with "Copy for invoice" and "Mark as invoiced", edit,
+  archive, delete), `/clients/:clientId/purchases/new`, `/purchases/:purchaseId` (edit, move, delete), `/to-return`
+  (every client, soonest return-by day first) and `/cards` (rename, delete).
+- Card labels refuse more than four digits in a row, counting digits split by spaces, dashes or dots
+  (`hasLongDigitRun`).
+- "Today" for "returned on" and "invoiced on" is the device's day, sent with the form and accepted within a day of
+  UTC's (`localToday`).
+
 ## Landing page phase
 
 The app is only a landing page and early-access list that tests demand among professional organizers. The test
@@ -369,6 +390,11 @@ uses `ring-ring` (not `ring-ring/50`) so it stays visible.
 - `/admin` exists for whoever `ADMIN_EMAILS` lists, whatever the switches, and always shows usage counts; an active
   day is a UTC day with a signed-in page load, kept as a count per user (app-first review, section 5, row 5).
   (Session, 2026-12-19)
+- The ledger's purchase table is `client_purchase`, not the review's `purchase` (Stripe's Checkout Sessions hold that
+  name), and its owner column is `user_id`, not `owner_id`, so `ownedBy` and the isolation test cover it unchanged.
+  `/dashboard` became the client list; the template's notes UI is gone and the `note` table stays, unused, rather than
+  ship a destructive migration. "Mark as invoiced" marks only the items the page showed, so an item kept since the
+  copy isn't swept in. (Session, 2026-12-19)
 - Held majors: TypeScript 7 until typescript-eslint supports it, ESLint 10 until eslint-plugin-jsx-a11y does, and
   `@types/node` follows the Node runtime major (24). (Zach, 2026-12-04)
 - CI deploys the preview after every merge to `main`, with one long-lived Cloudflare API token per app repository

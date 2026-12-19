@@ -45,6 +45,92 @@ export const note = sqliteTable(
 );
 
 /**
+ * The ledger: an organizer's clients, the cards she pays with, and the product she buys for each client.
+ *
+ * Every row belongs to one organizer (`user_id`, deleted with the account). Routes read and write them through
+ * `ownedBy`, and check that a `client_id` or `card_id` from a form names one of the caller's own rows before
+ * using it (app/lib/ledger.server.ts).
+ */
+
+/** A client: a label (a nickname is fine) and a project line. Archived clients leave the main list. */
+export const client = sqliteTable(
+  "client",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    label: text("label").notNull(),
+    project: text("project").notNull().default(""),
+    archivedAt: integer("archived_at", { mode: "timestamp_ms" }),
+    ...timestamps,
+  },
+  (table) => [index("client_user_id_idx").on(table.userId)],
+);
+
+/**
+ * A card the organizer pays with, as a label she types ("Visa ··4821"). Never a card number: the label refuses more
+ * than four digits in a row (`CardLabel`, app/lib/ledger.ts).
+ */
+export const card = sqliteTable(
+  "card",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    label: text("label").notNull(),
+    ...timestamps,
+  },
+  (table) => [index("card_user_id_idx").on(table.userId)],
+);
+
+/** Where a purchase stands. "to_return" and "returned" carry dates; "kept" is what the client owes for. */
+export const CLIENT_PURCHASE_STATUSES = ["undecided", "kept", "to_return", "returned"] as const;
+export type ClientPurchaseStatus = (typeof CLIENT_PURCHASE_STATUSES)[number];
+
+/**
+ * Product bought for a client. Named `client_purchase` because `purchase` holds Stripe Checkout Sessions. Dates are
+ * calendar days ("YYYY-MM-DD") as the organizer enters them, with no time zone.
+ */
+export const clientPurchase = sqliteTable(
+  "client_purchase",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    clientId: text("client_id")
+      .notNull()
+      .references(() => client.id, { onDelete: "cascade" }),
+    item: text("item").notNull(),
+    store: text("store").notNull().default(""),
+    /** Cents, as paid, tax included. */
+    costCents: integer("cost_cents").notNull(),
+    /** Null when no card was named, or the card was deleted. */
+    cardId: text("card_id").references(() => card.id, { onDelete: "set null" }),
+    boughtOn: text("bought_on").notNull(),
+    status: text("status", { enum: CLIENT_PURCHASE_STATUSES }).notNull().default("undecided"),
+    returnBy: text("return_by"),
+    returnedOn: text("returned_on"),
+    /** The day "Mark as invoiced" took it off what the client owes. */
+    invoicedOn: text("invoiced_on"),
+    ...timestamps,
+  },
+  (table) => [
+    index("client_purchase_user_id_client_id_idx").on(table.userId, table.clientId),
+    index("client_purchase_user_id_status_idx").on(table.userId, table.status),
+    index("client_purchase_card_id_idx").on(table.cardId),
+  ],
+);
+
+/**
  * Only "paid" grants what the purchase unlocks (check it with `hasPaidPurchase`). "refunded" (fully refunded) and
  * "charged_back" (a dispute the buyer won) are final: they revoke a paid purchase and nothing moves a purchase out
  * of them.

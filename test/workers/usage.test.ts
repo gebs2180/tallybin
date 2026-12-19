@@ -4,7 +4,7 @@ import { eq, getTableName } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import { USER_OWNED_TABLES } from "~/db/owned.server";
-import { note, user, userActivity } from "~/db/schema";
+import { card, client, clientPurchase, note, user, userActivity } from "~/db/schema";
 import { recordActiveDay, utcDay } from "~/lib/activity.server";
 import { usageCounts } from "~/lib/usage.server";
 import * as admin from "~/routes/admin";
@@ -102,6 +102,30 @@ describe("usage counts", () => {
         .map((table) => getTableName(table))
         .sort(),
     );
+  });
+
+  it("count the ledger's clients, cards and purchases", async () => {
+    const { app } = createAppContext();
+    const before = await usageCounts(app.db);
+    const organizer = await createSignedInUser("usage-ledger@example.test");
+    const clientId = crypto.randomUUID();
+    const cardId = crypto.randomUUID();
+    await app.db.batch([
+      app.db.insert(client).values({ id: clientId, userId: organizer.id, label: "The Parkers" }),
+      app.db.insert(card).values({ id: cardId, userId: organizer.id, label: "Visa ··4821" }),
+      app.db.insert(clientPurchase).values([
+        { userId: organizer.id, clientId, cardId, item: "Bins", costCents: 8994, boughtOn: "2026-12-08" },
+        { userId: organizer.id, clientId, item: "Baskets", costCents: 5596, boughtOn: "2026-12-08" },
+      ]),
+    ]);
+    const after = await usageCounts(app.db);
+    const delta = (table: string, key: "rows" | "accounts") =>
+      (after.tables.find((row) => row.table === table)?.[key] ?? 0) -
+      (before.tables.find((row) => row.table === table)?.[key] ?? 0);
+    expect([delta("client", "rows"), delta("card", "rows"), delta("client_purchase", "rows")]).toEqual([1, 1, 2]);
+    expect([delta("client", "accounts"), delta("card", "accounts"), delta("client_purchase", "accounts")]).toEqual([
+      1, 1, 1,
+    ]);
   });
 
   it("show in /admin with no emails, names or row content", async () => {

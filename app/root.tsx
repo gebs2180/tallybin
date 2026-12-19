@@ -123,7 +123,7 @@ function SiteHeader() {
         <Link to={home} className="rounded-md text-lg font-semibold tracking-tight">
           {site.name}
         </Link>
-        <ul className="flex items-center gap-2">
+        <ul className="flex flex-wrap items-center gap-x-2 gap-y-1">
           {user ? (
             <>
               {user.isAdmin ? (
@@ -135,7 +135,12 @@ function SiteHeader() {
               ) : null}
               <li>
                 <NavLink to="/dashboard" className={navLink}>
-                  Dashboard
+                  Clients
+                </NavLink>
+              </li>
+              <li>
+                <NavLink to="/to-return" className={navLink}>
+                  To return
                 </NavLink>
               </li>
               <li>

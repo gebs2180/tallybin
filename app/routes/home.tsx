@@ -141,7 +141,9 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
             without cookies. To stop spam, we keep a scrambled form of your network address when you use the form, and
             delete it at the next visit to this site after a day. Cloudflare hosts this site and runs the spam check,
             and Resend sends our email. If you have an account, we count how many days you use it and note the last one,
-            not what you do.
+            not what you do. Your account also holds what you enter in the ledger: clients&apos; nicknames and project
+            lines, card names (never card numbers) and the purchases you log. Only your account can see them, and they
+            go when the account goes.
           </p>
           <p>
             <strong className="font-semibold text-foreground">Deletion:</strong> email{" "}
