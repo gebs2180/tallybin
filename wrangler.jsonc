@@ -99,8 +99,9 @@
         "APP_URL": "https://tallybin.autoshed.app",
         "EMAIL_FROM": "Tallybin <noreply@autoshed.app>",
         "STRIPE_ALLOW_LIVE_KEYS": "false",
-        // Early access (Zach, 2026-12-18, autonomy PR #155): free, invite-only accounts with the banner on. ACCESS_MODE is who may
-        // sign up: "open" (anyone), "invite" (a code from /admin) or "closed".
+        // Early access (Zach, 2026-12-18, autonomy PR #155): free, invite-only accounts with the banner on. It needs a
+        // real RESEND_API_KEY here: invitees must confirm their address. ACCESS_MODE is who may sign up: "open"
+        // (anyone), "invite" (a code from /admin) or "closed".
         "ACCESS_MODE": "invite",
         "CHECKOUT_ENABLED": "false",
         // "true" shows a site-wide notice that accounts are free early access (preview only, before a launch).
