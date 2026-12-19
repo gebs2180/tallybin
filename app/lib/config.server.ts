@@ -211,8 +211,11 @@ export function parseConfig(env: Record<string, unknown>): AppConfig {
     .split(",")
     .map((email) => email.trim().toLowerCase())
     .filter(Boolean);
-  if (adminEmails.some((email) => !email.includes("@"))) {
+  if (adminEmails.some((email) => !/^[^\s@]+@[^\s@]+$/.test(email))) {
     problems.push("ADMIN_EMAILS must be a comma-separated list of email addresses");
+  } else if (deployed && vars.ACCESS_MODE === "invite" && adminEmails.length === 0) {
+    // The owner makes the invite codes in /admin: without one, nobody could sign up.
+    problems.push('ADMIN_EMAILS is required while ACCESS_MODE is "invite" (the owner makes the codes in /admin)');
   }
 
   const { TURNSTILE_SITE_KEY: siteKey, TURNSTILE_SECRET_KEY: turnstileSecret } = vars;

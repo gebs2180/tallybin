@@ -160,10 +160,11 @@ applies once checkout is on.
   rejected); Resend > **Emails** (volume, bounces, complaints); the logs for `waitlist.rate_limited`,
   `turnstile.rejected` and `waitlist.honeypot`.
 - **Likely cause:** a script posting the public form.
-- **Fix (Zach):** switch the form off at once in the dashboard: **Workers & Pages > tallybin-preview > Settings >
-  Variables and Secrets**, set `WAITLIST_ENABLED` to `false` (or `ACCESS_MODE` to `closed` for sign-up), and **Deploy**. The
-  next `npm.cmd run deploy:preview` puts back what `wrangler.jsonc` says, so ask a session for a PR that sets the
-  same value there, or that tightens the limits instead. Delete the junk rows from `/admin`. Then check Resend's
+- **Fix (Zach):** Tallybin's waitlist form has no off switch (`WAITLIST_ENABLED` is the template's, not this app's):
+  ask a session for a PR that tightens the limits or takes the form down. For sign-up, close it at once in the
+  dashboard: **Workers & Pages > tallybin-preview > Settings > Variables and Secrets**, set `ACCESS_MODE` to
+  `closed`, and **Deploy**. The next `npm.cmd run deploy:preview` puts back what `wrangler.jsonc` says, so ask for a
+  PR that sets the same value there. Delete the junk rows from `/admin`. Then check Resend's
   bounce and complaint rates: spam sign-ups that triggered mail hurt them for every project.
 - **Who to tell:** the main session.
 

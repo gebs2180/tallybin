@@ -148,8 +148,8 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
               {PRIVACY_EMAIL}
             </a>{" "}
             from the address you signed up with to see or delete what we hold. If you have an account, you can download
-            or delete everything from your account page, and deleting it removes the waitlist entry with the same
-            address too.
+            your account&apos;s data or delete the account from your account page; deleting it removes the waitlist
+            entry with the same address too.
           </p>
         </div>
       </section>

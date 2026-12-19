@@ -40,7 +40,8 @@ plan is `docs/tests/2026-12-organizer-ledger-test-plan.md` in `gebs2180/autonomy
   counted, written in the background at most once per user per day per isolate. It is in the account export, deleted
   with the account, and named in the privacy copy.
 - Switched off, not deleted: `CHECKOUT_ENABLED` in `wrangler.jsonc`. The MVP sets it to `"true"`. Tests run with it
-  on and `ACCESS_MODE` `"open"` (`vitest.config.ts`); `test/workers/access-mode.test.ts` changes the mode.
+  on and `ACCESS_MODE` `"open"` (`vitest.config.ts`); `test/workers/access-mode.test.ts` and
+  `test/workers/landing.test.ts` change the mode.
 - The privacy note on the home page promises what the code stores. Change them together.
 - The "who runs this" line under the form (`app/components/who-runs-this.tsx`) stays on every test page.
 - The form asks one question (`TRACKING_QUESTION` in `app/lib/waitlist.ts`), in the same words as the outreach note.

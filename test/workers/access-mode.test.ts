@@ -84,6 +84,12 @@ describe("ACCESS_MODE configuration", () => {
     expect(() => parseConfig({ ...local, PUBLIC_SIGNUP: "true" })).toThrow(/PUBLIC_SIGNUP was replaced by ACCESS_MODE/);
   });
 
+  it("needs a valid ADMIN_EMAILS deployed for invites, since the owner makes the codes", () => {
+    expect(() => parseConfig({ ...deployed, ACCESS_MODE: "invite" })).toThrow(/ADMIN_EMAILS is required/);
+    expect(() => parseConfig({ ...deployed, ACCESS_MODE: "invite", ADMIN_EMAILS: "zach@" })).toThrow(/ADMIN_EMAILS/);
+    expect(parseConfig({ ...deployed, ACCESS_MODE: "closed" }).adminEmails).toEqual([]);
+  });
+
   it("reads each mode deployed, with the owner who makes the codes", () => {
     for (const mode of ["closed", "invite", "open"]) {
       const config = parseConfig({ ...deployed, ACCESS_MODE: mode, ADMIN_EMAILS: "owner@example.test" });

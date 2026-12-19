@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
-import { pageView, waitlist } from "~/db/schema";
+import { pageView, user, waitlist } from "~/db/schema";
 import { waitlistCsv } from "~/lib/admin.server";
 import { getAuth } from "~/lib/auth.server";
 import * as admin from "~/routes/admin";
@@ -41,6 +41,19 @@ describe("admin access", () => {
     expect(result.stats).toContainEqual({ source: "ads", views: 50, signups: 1 });
     expect(result.stats).toContainEqual({ source: "direct-note", views: 0, signups: 1 });
     expect(result.rows.map((row) => row.email)).toContain("counted@organizer.test");
+  });
+
+  it("turns away a listed address that isn't confirmed", async () => {
+    const { cookie } = await owner;
+    const { context, app } = createAppContext();
+    await app.db.update(user).set({ emailVerified: false }).where(eq(user.email, ADMIN));
+    try {
+      expect(await thrownBy(() => admin.loader(routeArgs(get("/admin", cookie), context)))).toMatchObject({
+        init: { status: 404 },
+      });
+    } finally {
+      await app.db.update(user).set({ emailVerified: true }).where(eq(user.email, ADMIN));
+    }
   });
 
   it("deletes a row only for a form sent from this origin", async () => {
