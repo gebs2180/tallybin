@@ -35,8 +35,8 @@ export interface AppConfig {
   /**
    * Switches. `waitlist` is the landing-page stack (WAITLIST_ENABLED, "true" by default): while it is on, a deploy
    * needs ADMIN_EMAILS and both Turnstile keys; while it is off, the home page refuses waitlist posts (the form, page
-   * views and /admin's waitlist don't read it yet). `access` is who may sign up (ACCESS_MODE): "closed" while it is a landing page, "invite" or "open" once the
-   * MVP is up. Checkout stays off unless CHECKOUT_ENABLED is "true".
+   * views and /admin's waitlist don't read it yet). `access` is who may sign up (ACCESS_MODE): "closed" while it is a
+   * landing page, "invite" or "open" once the MVP is up. Checkout stays off unless CHECKOUT_ENABLED is "true".
    */
   features: { waitlist: boolean; access: AccessMode; checkout: boolean };
   /** Lowercase email addresses that may open /admin (ADMIN_EMAILS). Empty means nobody. */
@@ -115,6 +115,19 @@ const envSchema = z.object({
 /** Longer notices don't fit the banner; keep it to a sentence or two. */
 export const MAINTENANCE_BANNER_MAX = 300;
 const EMAIL_PATTERN = /^[^\s@<>",]+@[^\s@<>",]+\.[^\s@<>",]+$/;
+
+/** Comma-separated addresses, lowercased; problems name the setting, never its value. */
+function parseEmailList(raw: string | undefined, name: string, problems: string[]): string[] {
+  const emails = (raw ?? "")
+    .split(",")
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean);
+  if (emails.some((email) => !/^[^\s@]+@[^\s@]+$/.test(email))) {
+    problems.push(`${name} must be a comma-separated list of email addresses`);
+    return [];
+  }
+  return emails;
+}
 
 export function isLiveStripeKey(key: string): boolean {
   return LIVE_KEY_PREFIXES.some((prefix) => key.startsWith(prefix));
@@ -253,19 +266,6 @@ export function parseConfig(env: Record<string, unknown>): AppConfig {
         : vars.MAINTENANCE_BANNER,
     emailDailyAlertAt: Number(vars.EMAIL_DAILY_ALERT_AT),
   };
-}
-
-/** Comma-separated addresses, lowercased; problems name the setting, never its value. */
-function parseEmailList(raw: string | undefined, name: string, problems: string[]): string[] {
-  const emails = (raw ?? "")
-    .split(",")
-    .map((email) => email.trim().toLowerCase())
-    .filter(Boolean);
-  if (emails.some((email) => !/^[^\s@]+@[^\s@]+$/.test(email))) {
-    problems.push(`${name} must be a comma-separated list of email addresses`);
-    return [];
-  }
-  return emails;
 }
 
 /**
