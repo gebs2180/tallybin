@@ -9,8 +9,11 @@ interface ImportMetaEnv {
  *   the app must deploy (with error reporting off) before a DSN exists.
  * - MAINTENANCE_BANNER is set and removed with `wrangler secret put` / `wrangler secret delete`, which change only the
  *   setting and need no code deploy. A var in wrangler.jsonc would need a merged PR and a deploy.
+ * - WAITLIST_ENABLED ("true" by default, app/lib/config.server.ts) is not in wrangler.jsonc yet: every environment uses
+ *   the default. Add it there (all three environments) to turn the landing-page stack off.
  */
 interface Env {
   readonly SENTRY_DSN?: string;
   readonly MAINTENANCE_BANNER?: string;
+  readonly WAITLIST_ENABLED?: string;
 }

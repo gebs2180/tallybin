@@ -70,6 +70,8 @@ describe("ACCESS_MODE configuration", () => {
     STRIPE_SECRET_KEY: ["sk", "test", "x"].join("_"),
     STRIPE_WEBHOOK_SECRET: "whsec_x",
     RESEND_API_KEY: "re_x",
+    // Off, as in the template's fixture: the landing-page stack's settings are covered in landing.test.ts.
+    WAITLIST_ENABLED: "false",
   };
 
   it('is "closed" by default, as PUBLIC_SIGNUP was', () => {

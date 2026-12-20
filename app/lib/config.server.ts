@@ -33,15 +33,20 @@ export interface AppConfig {
   /** Unset only in local development, where checkout is disabled until keys are added. */
   stripe: StripeConfig | undefined;
   /**
-   * Parts of the app that are built but switched off while it is only a landing page and waitlist. `access` is who
-   * may sign up (ACCESS_MODE): "closed" while it is a landing page, "invite" or "open" once the MVP is up.
+   * Switches. `waitlist` is the landing-page stack (WAITLIST_ENABLED, "true" by default): while it is on, a deploy
+   * needs ADMIN_EMAILS and both Turnstile keys; while it is off, the home page refuses waitlist posts (the form, page
+   * views and /admin's waitlist don't read it yet). `access` is who may sign up (ACCESS_MODE): "closed" while it is a
+   * landing page, "invite" or "open" once the MVP is up. Checkout stays off unless CHECKOUT_ENABLED is "true".
    */
-  features: { access: AccessMode; checkout: boolean };
-  /** Lowercase email addresses that may open /admin. Empty means nobody. */
+  features: { waitlist: boolean; access: AccessMode; checkout: boolean };
+  /** Lowercase email addresses that may open /admin (ADMIN_EMAILS). Empty means nobody. */
   adminEmails: readonly string[];
-  /** Unset when no Turnstile widget is configured: the waitlist then relies on its honeypot and rate limits. */
+  /** Unset with the waitlist off, or locally without keys: the waitlist then relies on its honeypot and rate limits. */
   turnstile: TurnstileConfig | undefined;
-  /** Addresses that get operations alerts and the daily summary (app/lib/alerts.server.ts): ADMIN_EMAILS. */
+  /**
+   * Lowercase addresses that get operations alerts and the daily summary (app/lib/alerts.server.ts): ADMIN_EMAILS,
+   * read whatever the waitlist switch says. Empty means alerts are only logged.
+   */
   alertEmails: readonly string[];
   /** Reply-To on every email the app sends, and the contact address in the page footer. Unset: neither. */
   supportEmail: string | undefined;
@@ -87,6 +92,7 @@ const envSchema = z.object({
   RESEND_API_KEY: optionalString,
   STRIPE_SECRET_KEY: optionalString,
   STRIPE_WEBHOOK_SECRET: optionalString,
+  WAITLIST_ENABLED: z.enum(["true", "false"]).default("true"),
   ACCESS_MODE: z.enum(ACCESS_MODES).default("closed"),
   /** Replaced by ACCESS_MODE: refused, so an old wrangler.jsonc can't leave two switches that disagree. */
   PUBLIC_SIGNUP: z
@@ -109,6 +115,19 @@ const envSchema = z.object({
 /** Longer notices don't fit the banner; keep it to a sentence or two. */
 export const MAINTENANCE_BANNER_MAX = 300;
 const EMAIL_PATTERN = /^[^\s@<>",]+@[^\s@<>",]+\.[^\s@<>",]+$/;
+
+/** Comma-separated addresses, lowercased; problems name the setting, never its value. */
+function parseEmailList(raw: string | undefined, name: string, problems: string[]): string[] {
+  const emails = (raw ?? "")
+    .split(",")
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean);
+  if (emails.some((email) => !/^[^\s@]+@[^\s@]+$/.test(email))) {
+    problems.push(`${name} must be a comma-separated list of email addresses`);
+    return [];
+  }
+  return emails;
+}
 
 export function isLiveStripeKey(key: string): boolean {
   return LIVE_KEY_PREFIXES.some((prefix) => key.startsWith(prefix));
@@ -213,21 +232,12 @@ export function parseConfig(env: Record<string, unknown>): AppConfig {
     }),
   );
 
-  const adminEmails = (vars.ADMIN_EMAILS ?? "")
-    .split(",")
-    .map((email) => email.trim().toLowerCase())
-    .filter(Boolean);
-  if (adminEmails.some((email) => !/^[^\s@]+@[^\s@]+$/.test(email))) {
-    problems.push("ADMIN_EMAILS must be a comma-separated list of email addresses");
-  } else if (deployed && vars.ACCESS_MODE === "invite" && adminEmails.length === 0) {
-    // The owner makes the invite codes in /admin: without one, nobody could sign up.
-    problems.push('ADMIN_EMAILS is required while ACCESS_MODE is "invite" (the owner makes the codes in /admin)');
-  }
-
-  const { TURNSTILE_SITE_KEY: siteKey, TURNSTILE_SECRET_KEY: turnstileSecret } = vars;
-  if (Boolean(siteKey) !== Boolean(turnstileSecret)) {
-    problems.push("TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY must be set together, or both left empty");
-  }
+  const features = {
+    waitlist: vars.WAITLIST_ENABLED === "true",
+    access: vars.ACCESS_MODE,
+    checkout: vars.CHECKOUT_ENABLED === "true",
+  };
+  const owner = parseOwnerSettings(vars, features, deployed, problems);
 
   if (vars.SUPPORT_EMAIL && !EMAIL_PATTERN.test(vars.SUPPORT_EMAIL)) {
     problems.push("SUPPORT_EMAIL must be one email address, e.g. support@example.com");
@@ -242,10 +252,11 @@ export function parseConfig(env: Record<string, unknown>): AppConfig {
     emailFrom: vars.EMAIL_FROM,
     resendApiKey: vars.RESEND_API_KEY,
     stripe,
-    features: { access: vars.ACCESS_MODE, checkout: vars.CHECKOUT_ENABLED === "true" },
-    adminEmails,
-    turnstile: siteKey && turnstileSecret ? { siteKey, secretKey: turnstileSecret } : undefined,
-    alertEmails: adminEmails,
+    features,
+    adminEmails: owner.adminEmails,
+    turnstile: owner.turnstile,
+    // The same people: whoever runs /admin gets the alerts.
+    alertEmails: owner.adminEmails,
     supportEmail: vars.SUPPORT_EMAIL?.toLowerCase(),
     earlyAccessBanner: vars.EARLY_ACCESS_BANNER === "true",
     // Cut, never refused: a banner set during an incident must not take every page down with a config error.
@@ -255,6 +266,39 @@ export function parseConfig(env: Record<string, unknown>): AppConfig {
         : vars.MAINTENANCE_BANNER,
     emailDailyAlertAt: Number(vars.EMAIL_DAILY_ALERT_AT),
   };
+}
+
+/**
+ * The owner's settings. ADMIN_EMAILS (who may open /admin and gets alerts) is read always; deployed, it is required
+ * while the waitlist is on or sign-up is by invite, since the owner then has work to do in /admin. The Turnstile keys
+ * are read only while the waitlist is on, and are required deployed. Locally all may stay empty.
+ */
+function parseOwnerSettings(
+  vars: z.infer<typeof envSchema>,
+  features: AppConfig["features"],
+  deployed: boolean,
+  problems: string[],
+): { adminEmails: string[]; turnstile: TurnstileConfig | undefined } {
+  const before = problems.length;
+  const adminEmails = parseEmailList(vars.ADMIN_EMAILS, "ADMIN_EMAILS", problems);
+  const ownerNeeded = features.waitlist || features.access === "invite";
+  if (problems.length === before && deployed && ownerNeeded && adminEmails.length === 0) {
+    problems.push(
+      'ADMIN_EMAILS is required while WAITLIST_ENABLED is "true" or ACCESS_MODE is "invite" (the owner signs in to /admin)',
+    );
+  }
+  if (!features.waitlist) return { adminEmails, turnstile: undefined };
+
+  const { TURNSTILE_SITE_KEY: siteKey, TURNSTILE_SECRET_KEY: secretKey } = vars;
+  if (Boolean(siteKey) !== Boolean(secretKey)) {
+    problems.push("TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY must be set together, or both left empty");
+  } else if (deployed && !siteKey) {
+    problems.push(
+      'TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY are required while WAITLIST_ENABLED is "true" (or set WAITLIST_ENABLED to "false")',
+    );
+  }
+
+  return { adminEmails, turnstile: siteKey && secretKey ? { siteKey, secretKey } : undefined };
 }
 
 const cache = new WeakMap<object, AppConfig>();
