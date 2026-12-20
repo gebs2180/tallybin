@@ -37,7 +37,10 @@ export function loader({ request, context }: Route.LoaderArgs) {
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
-  const result = await joinWaitlist(getApp(context), request, await request.formData());
+  const app = getApp(context);
+  // Turnstile isn't read while WAITLIST_ENABLED is "false", so the list takes no sign-ups without it.
+  if (!app.config.features.waitlist) throw data(null, { status: 404 });
+  const result = await joinWaitlist(app, request, await request.formData());
   return result.joined ? result : data(result, { status: result.status });
 }
 

@@ -309,7 +309,9 @@ uses `ring-ring` (not `ring-ring/50`) so it stays visible.
 - **Live keys**: never add a live Stripe key (`sk_live_`/`rk_live_`) or set `STRIPE_ALLOW_LIVE_KEYS` to `"true"`.
   Only Zach does that, in production, at launch. The app refuses live keys otherwise.
 - **Trademarks**: no Pokémon names, logos or card art (or any other company's) in code, copy, images or test data
-  without Zach's written legal OK.
+  without Zach's written legal OK. CI's lint job runs `node scripts/check-banned-terms.ts`, which fails on the
+  terms in `scripts/banned-terms.json` in file names, code, assets, tests and docs. Changing that list or its
+  allowlist is Zach's call.
 - **Accounts and servers**: make no changes to Zach's Cloudflare, Stripe, Resend or GitHub settings. Personal
   accounts only, nothing from an employer.
 - **Deny rules**: `.claude/settings.json` stops Claude Code from reading `.env*` and `.dev.vars*` (not the `.example`
