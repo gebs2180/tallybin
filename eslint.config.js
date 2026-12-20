@@ -10,6 +10,8 @@ export default defineConfig([
   globalIgnores([
     "build/",
     "coverage/",
+    // End-to-end run state, traces and report (npm run e2e).
+    ".e2e/",
     ".react-router/",
     ".wrangler/",
     "migrations/",
@@ -45,7 +47,7 @@ export default defineConfig([
     languageOptions: { globals: globals.browser },
   },
   {
-    files: ["scripts/**/*.ts", "test/node/**/*.ts", "*.config.ts"],
+    files: ["scripts/**/*.ts", "test/node/**/*.ts", "*.config.ts", "e2e/**/*.ts"],
     languageOptions: { globals: globals.node },
   },
 
@@ -76,7 +78,7 @@ export default defineConfig([
   },
   {
     // Command-line scripts talk to the person running them.
-    files: ["scripts/**/*.ts"],
+    files: ["scripts/**/*.ts", "e2e/harness/**/*.ts"],
     rules: { "no-console": "off" },
   },
 ]);

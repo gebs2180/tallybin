@@ -319,6 +319,9 @@ function StillToReturn({ rows, today }: { rows: Purchase[]; today: string }) {
   );
 }
 
+/** One fetcher for "Mark as invoiced" and every row's Undo, so the card shows the message of whichever ran last. */
+const OWES_FETCHER = "client-owes";
+
 function ClientOwes({
   clientName,
   owed,
@@ -332,7 +335,7 @@ function ClientOwes({
   today: string;
   serverToday: string;
 }) {
-  const fetcher = useFetcher<typeof action>();
+  const fetcher = useFetcher<typeof action>({ key: OWES_FETCHER });
   const [copy, setCopy] = useState<"idle" | "copied" | "manual">("idle");
   const total = owed.reduce((sum, row) => sum + row.costCents, 0);
   const text = invoiceText(clientName, owed, today);
@@ -419,7 +422,8 @@ function ClientOwes({
 }
 
 function InvoicedRow({ row, today }: { row: Purchase; today: string }) {
-  const fetcher = useFetcher<typeof action>();
+  // The card's fetcher, not the row's own: Undo removes this row, and the card shows the result's message.
+  const fetcher = useFetcher<typeof action>({ key: OWES_FETCHER });
   return (
     <li className="flex items-center justify-between gap-3 py-2 text-sm">
       <span className="min-w-0 break-words">
