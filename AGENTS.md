@@ -300,6 +300,9 @@ uses `ring-ring` (not `ring-ring/50`) so it stays visible.
   Resend). Helpers in `test/workers/helpers.ts`: `createSignedInUser`, `createAppContext`, `routeArgs`, `post`.
 - Storage is isolated per test file, not per test: use unique emails and ids within a file.
 - Write fake Stripe-looking values from parts (`["sk", "test", "x"].join("_")`) so secret scanners stay quiet.
+- Property tests (`*.property.test.ts`, fast-check) cover Stripe webhook redelivery and ordering, `ownedBy` scoping,
+  the ledger's totals and the CSV export. They run from a fixed seed with `npm test`; what each one holds, and how
+  to replay a failure from its seed, is in [docs/property-tests.md](docs/property-tests.md).
 
 ## End-to-end tests
 
