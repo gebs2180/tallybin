@@ -8,3 +8,7 @@ worker-configuration.d.ts
 package-lock.json
 migrations/meta/
 app/db/auth-schema.ts
+
+# The demo video: what a render leaves behind
+video/.cache/
+video/out/

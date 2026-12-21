@@ -1,0 +1,4 @@
+node_modules/
+# Rendered files, captured screens and downloaded models: made by `npm run render`, never committed.
+out/
+.cache/
