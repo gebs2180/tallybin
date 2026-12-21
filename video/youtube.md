@@ -10,8 +10,9 @@ Nothing has been uploaded.
 
 ## Description
 
-You buy bins, baskets and labels for every client. Then the receipts pile up, the returns live in your notes app, and
-you're left asking which card it was, what still has to go back, and what the client owes you.
+You buy the bins and baskets on your own card, then bill your client for what they keep. But the receipts pile up, the
+returns live in your notes app, and you're left asking which card it was, what still has to go back, and what the
+client owes you.
 
 Tallybin is a product ledger for professional organizers. Log what you buy for each client, mark what stays and what
 goes back, see every return on one list with its store, card and return-by day, and copy what the client owes into
