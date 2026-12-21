@@ -12,7 +12,7 @@ export const SCENES = [
     show: "Drawn receipts drop into a pile beside a notes app full of half-finished lines; the open questions light up.",
     screen: ["Receipts in a pile. Returns in your notes app.", "Which card was it? What still goes back?"],
     lines: [
-      { say: "You buy bins, baskets and labels for every client." },
+      { say: "You buy the bins and baskets on your own card, then bill your client for what they keep." },
       { say: "The receipts end up in a pile, and the returns end up in your notes app." },
       { say: "Which card was it? And what still has to go back?" },
     ],

@@ -53,5 +53,5 @@ A window in the video is always a screenshot of the app. The receipts, the notes
 | Atkinson Hyperlegible Next | The font           | SIL Open Font License 1.1                                                                  |
 
 The GPL covers the programs, not the video they make; none of them is shipped with the app. The voice is a blend of
-two of Kokoro's stock voices, not a copy of a person we chose. There is no music, and no picture or icon from anywhere
-else.
+two of Kokoro's stock voices, not a copy of a person we chose. The render has no music, and no picture or
+icon from anywhere else.
