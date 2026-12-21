@@ -35,8 +35,12 @@ export default defineConfig({
   },
   projects: [
     { name: "invite", use: { ...mobile, baseURL: appUrl("invite") } },
-    // One desktop run of the first sign-in journey.
-    { name: "invite-desktop", testMatch: "first-sign-in.spec.ts", use: { ...desktop, baseURL: appUrl("invite") } },
+    // One desktop run of the first sign-in and worst-case journeys.
+    {
+      name: "invite-desktop",
+      testMatch: /(first-sign-in|worst-case)\.spec\.ts$/,
+      use: { ...desktop, baseURL: appUrl("invite") },
+    },
   ],
   webServer: [
     {
