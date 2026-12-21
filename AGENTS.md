@@ -307,7 +307,7 @@ uses `ring-ring` (not `ring-ring/50`) so it stays visible.
 ## End-to-end tests
 
 `npm run e2e` (`npm.cmd run e2e` on Windows) runs the critical journeys in Chromium with Playwright, at phone width
-(375 px), plus one desktop run of the first sign-in. One command: it builds the app, starts it on port 5182 with a
+(375 px), plus one desktop run of the first sign-in and worst-case. One command: it builds the app, starts it on port 5182 with a
 fresh local D1 under `.e2e/`, and stops everything at the end. It needs no login, no `.dev.vars`, no network and no
 other service. CI runs it as the `e2e` job. Once per computer, download the browser first:
 `npx playwright install chromium`.
@@ -320,8 +320,8 @@ switches are read from the preview environment in `wrangler.jsonc`, so changing 
 `e2e/journeys/checkout-off.spec.ts` fails if checkout is turned on.
 
 Journeys are in `e2e/journeys/`: first-sign-in (invite, email confirmation, the sample client), invite, sign-in,
-ledger (clients, purchases, returned, invoiced, totals), sample, cards, export, delete-account, isolation and
-checkout-off. The harness is `e2e/fixtures.ts` and `e2e/harness/`, the same as the template's; `e2e/ledger.ts` seeds
+ledger (clients, purchases, returned, invoiced, totals), sample, cards, export, delete-account, isolation,
+checkout-off and worst-case. The harness is `e2e/fixtures.ts` and `e2e/harness/`, the same as the template's; `e2e/ledger.ts` seeds
 ledger rows.
 
 - **Nothing leaves the computer.** The build uses a test-only Worker entry (`e2e/harness/worker.ts`, through
@@ -358,6 +358,12 @@ To add a journey:
    (comment out the line the journey depends on), run `npm run e2e`, and check the failure names the step and what
    was expected. Put the break in the PR body and revert it.
 5. A new outside service needs a stand-in in `e2e/harness/fakes.ts` and its host in `e2e/harness/outbound.ts`.
+
+**Worst-case data.** `worst-case.spec.ts` fills the client list, a client's purchases, a purchase's edit page, To
+return, Your cards and the account page with hard but plausible values (a long unbroken address, right-to-left and
+emoji names, long compounds and URLs, $0 and $100,000: `e2e/harness/worst-case.ts`, taken from
+[docs/worst-case-values.md](docs/worst-case-values.md), copied from gstack under MIT) and looks at each list empty,
+with one row and with many. `findOverflow(page)` names what sticks out at 375 px; a new main screen gets a step there.
 
 No retries are configured: a test that fails once has failed. On failure the trace is in `.e2e/results/`
 (`npx playwright show-trace <path>`), and the server's log is `.e2e/invite.log`.
