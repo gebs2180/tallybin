@@ -70,3 +70,5 @@ and refuses to serve with a missing secret, a placeholder value or a live Stripe
 
 The preview's address is https://tallybin.autoshed.app. [docs/deploy.md](docs/deploy.md) is the runbook for deploying
 it and tearing it down.
+
+<!-- owner-paths live check: do not merge -->
