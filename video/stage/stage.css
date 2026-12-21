@@ -1,0 +1,256 @@
+/* The app's own light colors and font (DESIGN.md, app/app.css), on a 1920x1080 picture. */
+:root {
+  --background: oklch(0.985 0.004 85);
+  --foreground: oklch(0.21 0.012 85);
+  --card: oklch(1 0 0);
+  --primary: oklch(0.42 0.14 262);
+  --primary-foreground: oklch(0.985 0.004 85);
+  --secondary: oklch(0.94 0.008 85);
+  --muted-foreground: oklch(0.45 0.012 85);
+  --accent: oklch(0.94 0.02 262);
+  --border: oklch(0.89 0.008 85);
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+body {
+  overflow: hidden;
+  background: var(--secondary);
+  color: var(--foreground);
+  font-family: "Atkinson Hyperlegible Next Variable", sans-serif;
+}
+#stage {
+  position: relative;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  background: var(--secondary);
+}
+#stage > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+.title {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  width: 1920px;
+  height: 180px;
+  padding: 0 96px;
+  font-size: 72px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.title b {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border-radius: 20px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 600;
+}
+.window {
+  overflow: hidden;
+  border: 2px solid var(--border);
+  border-radius: 20px;
+  background: var(--background);
+}
+.window img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+.ring {
+  border: 6px solid var(--primary);
+  border-radius: 16px;
+}
+.marker {
+  border-radius: 10px;
+  background: oklch(0.87 0.07 262);
+  mix-blend-mode: multiply;
+}
+.dot {
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
+  border: 5px solid var(--primary-foreground);
+  border-radius: 50%;
+  background: var(--primary);
+}
+.receipt {
+  width: 320px;
+  height: 350px;
+  filter: drop-shadow(0 2px 3px oklch(0.21 0.012 85 / 0.25));
+}
+.receipt > div {
+  height: 100%;
+  padding: 26px 24px;
+  background: var(--card);
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% 96%,
+    93.75% 100%,
+    87.5% 96%,
+    81.25% 100%,
+    75% 96%,
+    68.75% 100%,
+    62.5% 96%,
+    56.25% 100%,
+    50% 96%,
+    43.75% 100%,
+    37.5% 96%,
+    31.25% 100%,
+    25% 96%,
+    18.75% 100%,
+    12.5% 96%,
+    6.25% 100%,
+    0 96%
+  );
+}
+.receipt p {
+  padding: 5px 8px;
+  border-radius: 8px;
+  font-size: 28px;
+  line-height: 1.2;
+}
+.receipt .store {
+  margin-bottom: 14px;
+  padding-bottom: 14px;
+  border-bottom: 3px dashed var(--border);
+  border-radius: 8px 8px 0 0;
+  color: var(--muted-foreground);
+  font-size: 26px;
+}
+.receipt .item {
+  font-weight: 600;
+}
+.receipt .cost {
+  margin-top: 8px;
+  font-size: 44px;
+  font-weight: 600;
+}
+.receipt .paid {
+  margin-top: 8px;
+  color: var(--muted-foreground);
+  font-size: 26px;
+}
+.receipt .on {
+  background: var(--accent);
+  color: var(--primary);
+}
+.notes {
+  width: 900px;
+  height: 760px;
+  padding: 44px 52px;
+  border: 2px solid var(--border);
+  border-radius: 36px;
+  background: var(--card);
+}
+.notes h2 {
+  margin-bottom: 26px;
+  padding-bottom: 24px;
+  border-bottom: 2px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 40px;
+  font-weight: 500;
+}
+.notes p {
+  width: fit-content;
+  margin: 18px 0 0 -18px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  font-size: 46px;
+}
+.notes .on {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.invoice {
+  width: 860px;
+  height: 700px;
+  padding: 48px 48px;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+}
+.invoice h2 {
+  margin-bottom: 30px;
+  padding-bottom: 24px;
+  border-bottom: 4px solid var(--foreground);
+  font-size: 52px;
+  font-weight: 600;
+}
+.invoice p {
+  margin: 0 -12px;
+  padding: 13px 12px;
+  font-size: 33px;
+  line-height: 1.25;
+}
+.invoice p:first-of-type,
+.invoice p:last-of-type {
+  font-weight: 600;
+}
+.end {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 1920px;
+  height: 1080px;
+  background: var(--background);
+  text-align: center;
+}
+.end .name {
+  font-size: 210px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+.end .what {
+  margin-bottom: 70px;
+  color: var(--muted-foreground);
+  font-size: 56px;
+}
+.end .join {
+  margin-bottom: 26px;
+  font-size: 60px;
+  font-weight: 600;
+}
+.end .address {
+  padding: 22px 56px 26px;
+  border-radius: 24px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 88px;
+  font-weight: 600;
+}
+.end .free {
+  margin-top: 30px;
+  font-size: 56px;
+}
+.thumb {
+  width: 1920px;
+  height: 1080px;
+  padding: 60px 96px;
+  background: var(--secondary);
+}
+.thumb p {
+  font-size: 132px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+.thumb p + p {
+  position: absolute;
+  right: 96px;
+  bottom: 30px;
+  color: var(--primary);
+  font-size: 92px;
+}
