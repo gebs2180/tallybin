@@ -233,14 +233,16 @@ function PurchaseRow({ row, today, serverToday }: { row: Purchase; today: string
         <div className="flex items-baseline justify-between gap-3">
           <Link
             to={`/purchases/${row.id}`}
-            className="rounded-sm font-medium break-words underline-offset-4 hover:underline"
+            className="rounded-sm font-medium wrap-anywhere underline-offset-4 hover:underline"
             aria-label={`Edit ${row.item}`}
           >
             {row.item}
           </Link>
           <span className="shrink-0 tabular-nums">{formatCents(row.costCents)}</span>
         </div>
-        {details.length > 0 ? <p className="text-sm break-words text-muted-foreground">{details.join(" · ")}</p> : null}
+        {details.length > 0 ? (
+          <p className="text-sm wrap-anywhere text-muted-foreground">{details.join(" · ")}</p>
+        ) : null}
       </div>
       <fetcher.Form method="post" className="flex items-center gap-2">
         <input type="hidden" name="intent" value="status" />
@@ -297,7 +299,7 @@ function StillToReturn({ rows, today }: { rows: Purchase[]; today: string }) {
             <ul className="flex flex-col divide-y divide-border">
               {rows.map((row) => (
                 <li key={row.id} className="flex justify-between gap-3 py-2">
-                  <span className="min-w-0 break-words">
+                  <span className="min-w-0 wrap-anywhere">
                     {row.item}
                     <span className="block text-sm text-muted-foreground">
                       {[row.store, row.card, row.returnBy ? `by ${formatDay(row.returnBy, today)}` : "no return-by day"]
@@ -426,7 +428,7 @@ function InvoicedRow({ row, today }: { row: Purchase; today: string }) {
   const fetcher = useFetcher<typeof action>({ key: OWES_FETCHER });
   return (
     <li className="flex items-center justify-between gap-3 py-2 text-sm">
-      <span className="min-w-0 break-words">
+      <span className="min-w-0 wrap-anywhere">
         {row.item} · {formatCents(row.costCents)}
         <span className="block text-muted-foreground">invoiced {formatDay(row.invoicedOn ?? "", today)}</span>
       </span>
