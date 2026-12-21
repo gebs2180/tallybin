@@ -84,13 +84,13 @@ function ReturnRow({ row, today, serverToday }: { row: Row; today: string; serve
         <div className="flex items-baseline justify-between gap-3">
           <Link
             to={`/purchases/${row.id}`}
-            className="rounded-sm font-medium break-words underline-offset-4 hover:underline"
+            className="rounded-sm font-medium wrap-anywhere underline-offset-4 hover:underline"
           >
             {row.item}
           </Link>
           <span className="shrink-0 tabular-nums">{formatCents(row.costCents)}</span>
         </div>
-        <p className="text-sm break-words text-muted-foreground">
+        <p className="text-sm wrap-anywhere text-muted-foreground">
           <Link to={`/clients/${row.clientId}`} className="rounded-sm underline underline-offset-4">
             {row.client}
           </Link>
