@@ -4,7 +4,7 @@
  */
 
 /** Read from wrangler.jsonc's preview APP_URL by render.mjs, which refuses to render if the two differ. */
-export const ADDRESS = "tallybin.autoshed.app";
+export const ADDRESS = "bowerkeep.autoshed.app";
 
 export const SCENES = [
   {
@@ -20,8 +20,8 @@ export const SCENES = [
   {
     id: "ledger",
     show: "The receipts fly out of the pile into two clients on the app's real client list. One receipt is left over.",
-    screen: ["Tallybin: one product ledger for organizers"],
-    lines: [{ say: "Tallybin keeps it all in one ledger, client by client." }],
+    screen: ["Bowerkeep: one product ledger for organizers"],
+    lines: [{ say: "Bowerkeep keeps it all in one ledger, client by client." }],
   },
   {
     id: "log",
@@ -58,7 +58,7 @@ export const SCENES = [
     screen: ["3 See what the Parkers owe", "Copy the list into your own invoice"],
     lines: [
       { say: "Step three: see what the client owes you." },
-      { say: "Tallybin adds up the items they kept." },
+      { say: "Bowerkeep adds up the items they kept." },
       { say: "Copy the list, and paste it into your invoice." },
     ],
   },
@@ -66,17 +66,17 @@ export const SCENES = [
     id: "end",
     show: "The name, what it is and the address of the early-access list.",
     screen: [
-      "Tallybin",
+      "Bowerkeep",
       "A product ledger for professional organizers",
       "Join the early-access list",
       "Early access is free, by invitation",
       ADDRESS,
     ],
     lines: [
-      { say: "Tallybin: a product ledger for professional organizers." },
+      { say: "Bowerkeep: a product ledger for professional organizers." },
       { say: "Early access is free, and by invitation." },
       {
-        say: "Join the list at tallybin dot auto shed dot app.",
+        say: "Join the list at bowerkeep dot auto shed dot app.",
         caption: `Join the list at ${ADDRESS}.`,
       },
     ],

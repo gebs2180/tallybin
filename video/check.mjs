@@ -13,7 +13,7 @@ import ffmpeg from "ffmpeg-static";
 
 const path = (name) => fileURLToPath(new URL(name, import.meta.url));
 const scenes = JSON.parse(readFileSync(path("out/timeline.json"), "utf8"));
-const video = path("out/tallybin.mp4");
+const video = path("out/bowerkeep.mp4");
 const problems = [];
 
 /** Runs ffmpeg and returns [what it printed, its standard output]. */
@@ -24,7 +24,7 @@ function run(...args) {
   return [text, result.stdout];
 }
 
-for (const file of [video, path("out/tallybin-silent.mp4")]) {
+for (const file of [video, path("out/bowerkeep-silent.mp4")]) {
   const [text] = run("-i", file, "-vf", "blackdetect=d=0.2,freezedetect=n=0.0003:d=4", "-f", "null", "-");
   console.info(
     text.match(/^.*(Duration|Stream #0:\d.*(Video|Audio): (h264|aac)|blackdetect|freeze_|frame=).*$/gm).join("\n"),

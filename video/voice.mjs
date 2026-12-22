@@ -53,9 +53,7 @@ export async function makeVoice(cacheDir) {
   for (const scene of SCENES) {
     const spoken = [];
     for (const line of scene.lines) {
-      // Written as one word, the name comes out close to "Taliban".
-      const text = line.say.replace(/tallybin/gi, "tally bin");
-      spoken.push(trim(await tts.generate(text, { voice: "af_heart" })));
+      spoken.push(trim(await tts.generate(line.say, { voice: "af_heart" })));
     }
     lines.push(spoken);
   }

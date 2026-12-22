@@ -1,7 +1,7 @@
 {
-  "name": "tallybin-video",
+  "name": "bowerkeep-video",
   "private": true,
-  "description": "Source of the Tallybin demo video. Separate from the app: nothing here is in the app's bundle.",
+  "description": "Source of the Bowerkeep demo video. Separate from the app: nothing here is in the app's bundle.",
   "type": "module",
   "engines": {
     "node": ">=24"

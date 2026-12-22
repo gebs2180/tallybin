@@ -431,7 +431,7 @@ window.start = async ({ scenes, screens, address, thumbnail }) => {
   // --- The end ------------------------------------------------------------------------------------------------------
   const last4 = add(
     "end",
-    `<p class="name">Tallybin</p><p class="what">${end.screen[1]}</p>
+    `<p class="name">Bowerkeep</p><p class="what">${end.screen[1]}</p>
      <p class="join">${end.screen[2]}</p><p class="address">${address}</p><p class="free">${end.screen[3]}</p>`,
   );
   const cues = [0, 0.4, 1.2, 1.5, 1.8].map((wait) => end.start + wait);
@@ -447,7 +447,7 @@ window.start = async ({ scenes, screens, address, thumbnail }) => {
   if (thumbnail) {
     updates.length = 0;
     stage.replaceChildren();
-    add("thumb", `<p>${problem.screen[1].replace("? ", "?<br />")}</p><p>Tallybin</p>`);
+    add("thumb", `<p>${problem.screen[1].replace("? ", "?<br />")}</p><p>Bowerkeep</p>`);
     const { row0, row1 } = back;
     const view = viewOf({
       x: 96,
