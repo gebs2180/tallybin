@@ -338,17 +338,19 @@ function ClientOwes({
   serverToday: string;
 }) {
   const fetcher = useFetcher<typeof action>({ key: OWES_FETCHER });
-  const [copy, setCopy] = useState<"idle" | "copied" | "manual">("idle");
+  const [copy, setCopy] = useState<{ how: "copied" | "manual"; text: string } | null>(null);
   const total = owed.reduce((sum, row) => sum + row.costCents, 0);
   const text = invoiceText(clientName, owed, today);
+  // Only while it matches: an item kept or changed since isn't in what was copied.
+  const copied = copy?.how === "copied" && copy.text === text;
   const message = fetcher.data && ["invoice", "uninvoice"].includes(fetcher.data.intent) ? fetcher.data.message : null;
 
   async function copyText() {
     try {
       await navigator.clipboard.writeText(text);
-      setCopy("copied");
+      setCopy({ how: "copied", text });
     } catch {
-      setCopy("manual");
+      setCopy({ how: "manual", text });
     }
   }
 
@@ -389,9 +391,9 @@ function ClientOwes({
             </div>
           ) : null}
           <p role="status" className="text-sm text-muted-foreground">
-            {copy === "copied" ? "Copied. Paste it into your invoice." : ""}
+            {copied ? "Copied. Paste it into your invoice." : ""}
           </p>
-          {copy === "manual" ? (
+          {copy?.how === "manual" ? (
             <div className="flex flex-col gap-2">
               <label htmlFor="invoice-text" className="text-sm font-medium">
                 Copy this text into your invoice

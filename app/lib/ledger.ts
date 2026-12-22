@@ -69,10 +69,12 @@ export const CardLabel = z
 
 /**
  * Dollars as typed ("89.94", "$1,299", "12.5") to cents. Null when it isn't a plain amount of at most two decimals.
+ * A comma counts only between thousands: "89,94" is refused, not read as $8,994.
  */
 export function parseCostCents(input: string): number | null {
-  const cleaned = input.trim().replace(/^\$/, "").replace(/,/g, "").trim();
-  if (!/^\d+(\.\d{1,2})?$/.test(cleaned) && !/^\.\d{1,2}$/.test(cleaned)) return null;
+  const typed = input.trim().replace(/^\$/, "").trim();
+  if (!/^(\d+|\d{1,3}(,\d{3})+)(\.\d{1,2})?$/.test(typed) && !/^\.\d{1,2}$/.test(typed)) return null;
+  const cleaned = typed.replace(/,/g, "");
   const [whole = "0", fraction = ""] = cleaned.split(".");
   const cents = Number(whole || "0") * 100 + Number(fraction.padEnd(2, "0") || "0");
   return Number.isSafeInteger(cents) ? cents : null;
