@@ -268,11 +268,11 @@ function ClientRow({ row }: { row: ClientSummary }) {
         to={`/clients/${row.id}`}
         className="flex flex-col gap-1 rounded-xl border border-border bg-card p-4 hover:bg-muted"
       >
-        <span className="flex flex-wrap items-center gap-2 font-semibold break-words">
+        <span className="flex flex-wrap items-center gap-2 font-semibold wrap-anywhere">
           {row.label}
           {row.sample ? <Badge variant="outline">Sample</Badge> : null}
         </span>
-        {row.project ? <span className="text-sm break-words text-muted-foreground">{row.project}</span> : null}
+        {row.project ? <span className="text-sm wrap-anywhere text-muted-foreground">{row.project}</span> : null}
         <span className="text-sm text-muted-foreground">
           {row.purchases} {row.purchases === 1 ? "purchase" : "purchases"}
           {row.toReturn > 0 ? ` · ${row.toReturn} to return` : ""}

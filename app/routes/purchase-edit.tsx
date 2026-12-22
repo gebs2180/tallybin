@@ -81,7 +81,7 @@ export default function EditPurchase({ loaderData, actionData }: Route.Component
   const owner = clients.find((row) => row.id === purchase.clientId);
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 py-8 sm:py-12">
-      <p className="text-sm">
+      <p className="text-sm wrap-anywhere">
         <TextLink to={`/clients/${purchase.clientId}`}>Back to {owner?.label ?? "the client"}</TextLink>
       </p>
       <h1 className="text-3xl font-semibold tracking-tight break-words">Edit {purchase.item}</h1>
