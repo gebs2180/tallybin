@@ -1,5 +1,6 @@
 /** B4. Clearing the sample data a new account starts with. */
 import { expect, test } from "../fixtures.ts";
+import { addClient } from "../ledger.ts";
 
 test("sample data: “Clear sample data” leaves an empty account", async ({ page, accounts }) => {
   await accounts.createSignedIn();
@@ -56,5 +57,46 @@ test("sample data: a real purchase on the sample client keeps the client when th
     await expect(page.getByRole("link", { name: "Edit Real basket" })).toBeVisible();
     await expect(page.getByText("6 clear pantry bins")).toHaveCount(0);
     await expect(page.getByRole("heading", { name: /^Bought .* · \$12\.00$/ })).toBeVisible();
+  });
+});
+
+test("sample data: a sample purchase moved to a real client is kept when the sample is cleared", async ({
+  page,
+  accounts,
+}) => {
+  await accounts.createSignedIn();
+  const clientPath = await addClient(page, "Maple Street", "Garage");
+
+  await test.step("a sample purchase is renamed and moved to the real client", async () => {
+    await page.goto("/dashboard");
+    await page.getByRole("link", { name: /The Parkers \(sample\)/ }).click();
+    await page.getByRole("link", { name: "Edit 6 clear pantry bins" }).click();
+    await page.getByLabel("Item").fill("Maple Street bins");
+    await page.getByLabel("Client").selectOption({ label: "Maple Street · Garage" });
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page).toHaveURL(clientPath);
+    await expect(page.getByRole("link", { name: "Edit Maple Street bins" })).toBeVisible();
+  });
+
+  await test.step("the notice says what clearing removes and what stays", async () => {
+    await page.goto("/dashboard");
+    await expect(page.getByText("Purchases you added yourself or moved to your own clients stay")).toBeVisible();
+    await expect(page.getByText("even ones you edited")).toBeVisible();
+  });
+
+  await test.step("clearing says what was kept, and leaves the real client with its purchase", async () => {
+    await page.getByRole("button", { name: "Clear sample data" }).click();
+    await expect(page.getByText("Sample data cleared.")).toBeVisible();
+    await expect(page.getByText("The purchases you added or moved to your own clients are still here.")).toBeVisible();
+    const row = page.getByRole("list", { name: "Active clients" }).getByRole("listitem");
+    await expect(row, "only the real client is left").toHaveCount(1);
+    await expect(row).toContainText("Maple Street");
+    await expect(row).toContainText("$89.94");
+  });
+
+  await test.step("the client's page still has it", async () => {
+    await page.goto(clientPath);
+    await expect(page.getByRole("link", { name: "Edit Maple Street bins" })).toBeVisible();
+    await expect(page.getByText("1 purchase · 0 to return")).toBeVisible();
   });
 });
