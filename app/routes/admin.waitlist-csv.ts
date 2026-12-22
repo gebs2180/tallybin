@@ -6,7 +6,7 @@ import type { Route } from "./+types/admin.waitlist-csv";
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   await requireAdmin(request, context);
-  // Tallybin's waitlist has no switch: the export is there whatever ACCESS_MODE says.
+  // Bowerkeep's waitlist has no switch: the export is there whatever ACCESS_MODE says.
   const { db } = getApp(context);
   return new Response(waitlistCsv(await listWaitlist(db)), {
     headers: {

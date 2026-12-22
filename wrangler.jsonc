@@ -28,7 +28,7 @@
   "vars": {
     "APP_ENV": "local",
     "APP_URL": "http://localhost:5173",
-    "EMAIL_FROM": "Tallybin <onboarding@resend.dev>",
+    "EMAIL_FROM": "Bowerkeep <onboarding@resend.dev>",
     "STRIPE_ALLOW_LIVE_KEYS": "false",
     // Landing page only: sign-up is closed and the checkout UI stays off until the MVP. ACCESS_MODE is who may
     // sign up: "open" (anyone), "invite" (a code from /admin) or "closed".
@@ -86,18 +86,22 @@
       // The Autoshed lab account (`npx wrangler whoami` prints its Account ID). Not a secret. Not inherited:
       // production repeats it, so a deploy can never land in another account.
       "account_id": "5e36ff3b0d724c5ae832f7c8b4886076",
-      // A Workers Custom Domain: on deploy, Cloudflare creates the DNS record and certificate for this exact host.
-      // That record is more specific than the zone's proxied wildcard `*` record, so it wins for this host only.
-      // APP_URL below must be the same origin. `npm run new-app` sets both to <slug>.autoshed.app.
-      "routes": [{ "pattern": "tallybin.autoshed.app", "custom_domain": true }],
+      // Workers Custom Domains: on deploy, Cloudflare creates the DNS record and certificate for each exact host.
+      // Those records are more specific than the zone's proxied wildcard `*` record, so they win for these hosts only.
+      // The first is the app's address and must be APP_URL's host below. The second is its address before the rename
+      // to Bowerkeep: it only redirects to the first (workers/old-host.ts).
+      "routes": [
+        { "pattern": "bowerkeep.autoshed.app", "custom_domain": true },
+        { "pattern": "tallybin.autoshed.app", "custom_domain": true },
+      ],
       // One origin only: no workers.dev or version preview URLs (Better Auth trusts APP_URL alone).
       "workers_dev": false,
       "preview_urls": false,
       "vars": {
         "APP_ENV": "preview",
         // Also Better Auth's base URL and trusted origin, and the Stripe metadata.appUrl the webhook matches.
-        "APP_URL": "https://tallybin.autoshed.app",
-        "EMAIL_FROM": "Tallybin <noreply@autoshed.app>",
+        "APP_URL": "https://bowerkeep.autoshed.app",
+        "EMAIL_FROM": "Bowerkeep <noreply@autoshed.app>",
         "STRIPE_ALLOW_LIVE_KEYS": "false",
         // Early access (Zach, 2026-12-18, autonomy PR #155): free, invite-only accounts with the banner on. It needs a
         // real RESEND_API_KEY here: invitees must confirm their address. ACCESS_MODE is who may sign up: "open"
@@ -148,7 +152,7 @@
       "vars": {
         "APP_ENV": "production",
         "APP_URL": "https://REPLACE_ME.example",
-        "EMAIL_FROM": "Tallybin <noreply@REPLACE_ME.example>",
+        "EMAIL_FROM": "Bowerkeep <noreply@REPLACE_ME.example>",
         // Live Stripe keys stay refused unless this is "true". Only Zach flips it, at launch.
         "STRIPE_ALLOW_LIVE_KEYS": "false",
         // Landing page only: sign-up is closed and the checkout UI stays off until the MVP. ACCESS_MODE is who may

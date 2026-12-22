@@ -1,8 +1,12 @@
 # Deploying and tearing down the preview
 
-A runbook for the first deploy of this app's `preview` environment to **https://tallybin.autoshed.app**, and for
+A runbook for the first deploy of this app's `preview` environment to **https://bowerkeep.autoshed.app**, and for
 removing it again, from Windows PowerShell in the repository root. `npm run new-app` rewrites the names and the
 host in this file (see "Start a new app" in [AGENTS.md](../AGENTS.md)).
+
+The app was called Tallybin until 2026-12-21. Its repository, folder, Workers (`tallybin-preview`) and databases keep
+that name, because changing them means moving data, secrets or access, so the commands below use it. The preview also
+serves the old address, `tallybin.autoshed.app`, which only redirects to the new one.
 
 Steps marked **Zach** change Cloudflare, Stripe or Resend. Only Zach runs them, in his own shell. Secrets never go
 into a chat, a file in the repository or a commit: each one is typed or piped straight into `wrangler secret put`.
@@ -21,9 +25,10 @@ AAAA `100::`, DNSSEC, Full (strict) TLS), a deploy API token for that account, a
 
 - Node 24 and `npm.cmd ci` done; `main` checked out and up to date (`git switch main; git pull`).
 - Your shell is in this app's folder. Every command below acts on the app whose `wrangler.jsonc` is there.
-- `wrangler.jsonc` `env.preview` already serves `tallybin.autoshed.app` as a Workers Custom Domain. On deploy,
-  Cloudflare creates an explicit DNS record and a certificate for that host. The explicit record is more
-  specific than the wildcard `*` record, so it takes over this one host and the wildcard keeps serving the rest.
+- `wrangler.jsonc` `env.preview` already serves `bowerkeep.autoshed.app`, and the old `tallybin.autoshed.app`, as
+  Workers Custom Domains. On deploy, Cloudflare creates an explicit DNS record and a certificate for each host. The
+  explicit records are more specific than the wildcard `*` record, so they take over these two hosts and the wildcard
+  keeps serving the rest.
   The only conflict Cloudflare documents is an existing **CNAME** for the same host. If one exists, delete it first.
 
 ## 1. Sign in to the lab account (Zach)
@@ -93,13 +98,13 @@ Stripe or Resend" in step 6. Do steps 1 to 3, then 3a, 6 (including its two extr
 version that people are invited into sets `ACCESS_MODE` to `"invite"` instead: make each invite link in `/admin`
 after step 7a.
 Early access (free, invite-only accounts on preview, not a launch) uses `ACCESS_MODE` `"invite"` with
-`EARLY_ACCESS_BANNER` `"true"` in `env.preview.vars` only, so every page says so: Tallybin's preview does this.
+`EARLY_ACCESS_BANNER` `"true"` in `env.preview.vars` only, so every page says so: Bowerkeep's preview does this.
 Invitees must confirm their address, so invite mode needs a real `RESEND_API_KEY` and step 5's verified domain, not
 the stand-in from step 6: a sign-up whose email fails has still used its invite.
 
 ## 3a. Turnstile widget (Zach)
 
-In the Cloudflare dashboard (lab account > **Turnstile > Add widget**): hostname `tallybin.autoshed.app`, mode
+In the Cloudflare dashboard (lab account > **Turnstile > Add widget**): hostname `bowerkeep.autoshed.app`, mode
 **Managed**. The **site key** is public: it goes into `TURNSTILE_SITE_KEY` in `env.preview.vars` in
 `wrangler.jsonc`, through a small PR together with the database id. The **secret key** goes only into
 `wrangler secret put` in step 6.
@@ -118,7 +123,7 @@ In the **Autoshed** Stripe account, switch to **test mode** (or the test sandbox
   - `charge.refunded` (a full refund revokes the purchase)
   - `charge.dispute.closed` (a lost dispute revokes the purchase)
 - Destination type: **Webhook endpoint**.
-- Endpoint URL: `https://tallybin.autoshed.app/api/stripe/webhook`.
+- Endpoint URL: `https://bowerkeep.autoshed.app/api/stripe/webhook`.
 
 When it's created, open the destination and reveal its **Signing secret** (`whsec_...`). That value goes into
 `STRIPE_WEBHOOK_SECRET` in step 6, nowhere else. For a deployed environment the webhook secret always comes from
@@ -163,7 +168,7 @@ required, so nobody could confirm an account.
 4. **API Keys > Create API key**: permission **Sending access**, domain `autoshed.app`. Resend shows the key
    (`re_...`) once. It goes into `RESEND_API_KEY` in step 6, nowhere else.
 
-The preview sends as `Tallybin <noreply@autoshed.app>` (`EMAIL_FROM` in `wrangler.jsonc`).
+The preview sends as `Bowerkeep <noreply@autoshed.app>` (`EMAIL_FROM` in `wrangler.jsonc`).
 
 If verification is slow: until the domain is verified, Resend only sends from `onboarding@resend.dev`, and only to
 the Resend account owner's own address. You can still deploy and run the smoke test. Sign-up emails will fail
@@ -249,9 +254,9 @@ uncommitted changes and matches `origin/main` (it fetches first). If it refuses,
 preview on old code after a merge, Zach, 2026-12-05.) For an emergency deploy of another commit, set
 `$env:DEPLOY_ANY_COMMIT = "1"` for that one command, or use a rollback (step 10).
 
-It then builds with `CLOUDFLARE_ENV=preview` and runs `wrangler deploy`. The first deploy also creates the Custom
-Domain `tallybin.autoshed.app` (DNS record and certificate), which can take a minute or two. The output ends with
-the version id and `tallybin.autoshed.app (custom domain)`.
+It then builds with `CLOUDFLARE_ENV=preview` and runs `wrangler deploy`. The first deploy with a new host also creates
+its Custom Domain (DNS record and certificate), which can take a minute or two. The output ends with the version id
+and `(custom domain)` after `bowerkeep.autoshed.app` and `tallybin.autoshed.app`.
 
 Every later deploy: once the repository has its Cloudflare token, CI does it on every merge (step 8a). By hand:
 pull `main`, run step 3 if `migrations/` changed (noting the bookmark first once the app holds anyone's records),
@@ -270,12 +275,12 @@ shown or saved in plain text. Running it again resets the password:
 npm.cmd run admin:create -- --env preview
 ```
 
-Then sign in at `https://tallybin.autoshed.app/sign-in?redirectTo=%2Fadmin`.
+Then sign in at `https://bowerkeep.autoshed.app/sign-in?redirectTo=%2Fadmin`.
 
 ## 8. Smoke test (anyone)
 
 ```powershell
-npm.cmd run smoke -- https://tallybin.autoshed.app
+npm.cmd run smoke -- https://bowerkeep.autoshed.app
 ```
 
 Read-only. It checks `/healthz` (configuration valid, D1 answering, every migration in the build applied), the
@@ -289,7 +294,7 @@ that the commit is `git rev-parse --short origin/main`.
 
 Then check the landing page by hand in a browser:
 
-1. Open `https://tallybin.autoshed.app/?utm_source=direct-note` in a private window, wait for the spam check and
+1. Open `https://bowerkeep.autoshed.app/?utm_source=direct-note` in a private window, wait for the spam check and
    join the list with a test address and a test answer.
 2. Sign in at `/sign-in?redirectTo=%2Fadmin` (step 7a). The row is there under `direct-note`, with its answer and a view
    counted.
@@ -346,16 +351,20 @@ GitHub Actions secret. In the Cloudflare dashboard, open the lab account and cre
 (Manage Account > Account API Tokens > Create Token > Custom token), so it doesn't depend on a user. Name it
 `tallybin preview deploy (GitHub Actions)` and give it exactly:
 
-| Permission                               | Resources                     | Why                                                                                                                                                                                                                             |
-| ---------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Account · **Workers Scripts** · **Edit** | The lab account only          | `wrangler deploy`: upload the Worker, its cron trigger and settings, and check `secrets.required`                                                                                                                               |
-| Account · **D1** · **Edit**              | The lab account only          | `wrangler d1 migrations apply --remote`, and reading the Time Travel bookmark                                                                                                                                                   |
-| Zone · **Workers Routes** · **Edit**     | Specific zone: `autoshed.app` | `wrangler deploy` reads and updates the Worker's Custom Domain `tallybin.autoshed.app`. Not in Cloudflare's docs for this case: a Wrangler bug report (workers-sdk #16436) shows those calls refused with Workers Scripts alone |
+| Permission                               | Resources                     | Why                                                                                                                                                                                                      |
+| ---------------------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Account · **Workers Scripts** · **Edit** | The lab account only          | `wrangler deploy`: upload the Worker, its cron trigger and settings, and check `secrets.required`                                                                                                        |
+| Account · **D1** · **Edit**              | The lab account only          | `wrangler d1 migrations apply --remote`, and reading the Time Travel bookmark                                                                                                                            |
+| Zone · **Workers Routes** · **Edit**     | Specific zone: `autoshed.app` | `wrangler deploy` reads and updates the Worker's Custom Domains. Not in Cloudflare's docs for this case: a Wrangler bug report (workers-sdk #16436) shows those calls refused with Workers Scripts alone |
 
-Nothing else: no DNS, no user permissions, no client IP filter (GitHub's runners have no fixed addresses). The
-Custom Domain's DNS record already exists from the first deploy (step 7), which Zach runs by hand. If the first run
-still fails with `Authentication error [code: 10000]`, add **Zone · Zone · Read** on `autoshed.app` (Wrangler looks
-up the zone of a route), and record here which permission it needed.
+Nothing else: no DNS, no user permissions, no client IP filter (GitHub's runners have no fixed addresses). If the
+first run still fails with `Authentication error [code: 10000]`, add **Zone · Zone · Read** on `autoshed.app`
+(Wrangler looks up the zone of a route), and record here which permission it needed.
+
+Creating a host: Zach's first deploy by hand (step 7) made the DNS record of `tallybin.autoshed.app`. Wrangler adds a
+new host to `routes` with the same Workers calls, and Cloudflare makes the record itself, so this token should be able
+to, but Cloudflare's docs don't say so and it hasn't been seen yet. If the deploy fails at the Custom Domain, the new
+Worker may already be live without the new host: deploy by hand at once (step 7).
 
 Know what it can reach: Cloudflare can't limit Workers Scripts or D1 to one Worker or database, so the token can
 edit every Worker and database on the lab account, production included. That is why it lives only as a secret of
@@ -564,7 +573,8 @@ environment is removed the same way, with `--env production` and the `-productio
    gh secret delete CLOUDFLARE_API_TOKEN --env preview --repo gebs2180/tallybin
    ```
 
-   **Delete the Worker (Zach).** Its secrets and its Custom Domain `tallybin.autoshed.app` go with it:
+   **Delete the Worker (Zach).** Its secrets and its Custom Domains, `bowerkeep.autoshed.app` and
+   `tallybin.autoshed.app`, go with it:
 
    ```powershell
    npx.cmd wrangler delete --config wrangler.jsonc --env preview
@@ -579,15 +589,15 @@ environment is removed the same way, with `--env production` and the `-productio
    If the app turned on R2 or Queues in `wrangler.jsonc`, delete its buckets and queues too.
 
 4. **Outside Cloudflare's Workers and D1 (Zach).** In the Cloudflare dashboard, check that
-   `autoshed.app > DNS > Records` has no record left for `tallybin.autoshed.app`. Leave the wildcard `*` record and
-   the domain's mail records. In Stripe, delete this app's webhook destination (step 4). In Resend, delete its API
+   `autoshed.app > DNS > Records` has no record left for `bowerkeep.autoshed.app` or `tallybin.autoshed.app`. Leave the
+   wildcard `*` record and the domain's mail records. In Stripe, delete this app's webhook destination (step 4). In Resend, delete its API
    key (step 5); the `autoshed.app` domain stays. Archive the GitHub repository if the app is gone for good.
 
 5. **Check (anyone, read-only).** The host falls back to the wildcard record, which has no server behind it, so this
    prints `522`:
 
    ```powershell
-   curl.exe -s -o NUL -w "%{http_code}" https://tallybin.autoshed.app/healthz
+   curl.exe -s -o NUL -w "%{http_code}" https://bowerkeep.autoshed.app/healthz
    ```
 
    This fails with "This Worker does not exist on your account" (code 10007):

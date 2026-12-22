@@ -1,8 +1,8 @@
-# Operations runbook: Tallybin
+# Operations runbook: Bowerkeep
 
-What to do when **https://tallybin.autoshed.app** breaks, when someone asks for their data, and how to practise a
+What to do when **https://bowerkeep.autoshed.app** breaks, when someone asks for their data, and how to practise a
 restore. Written 2026-12-15 from the lab's live-app ops review (`docs/reviews/2026-12-14-live-app-ops.md` in
-`gebs2180/autonomy`). Copied from the template's runbook and adjusted to Tallybin.
+`gebs2180/autonomy`). Copied from the template's runbook and adjusted to Bowerkeep.
 
 Every command runs in Windows PowerShell in this app's folder (`~\projects\tallybin`), on an up-to-date `main`
 (`git switch main; git pull`) with `npm.cmd ci` done and Wrangler signed in to the lab account
@@ -11,7 +11,7 @@ Some sections set a PowerShell variable in one block and use it in the next: run
 
 | What                     | Name                                                                               |
 | ------------------------ | ---------------------------------------------------------------------------------- |
-| Host                     | `https://tallybin.autoshed.app`                                                    |
+| Host                     | `https://bowerkeep.autoshed.app`                                                   |
 | Worker                   | `tallybin-preview`                                                                 |
 | Database                 | `tallybin-preview` (binding `DB`, environment `preview`)                           |
 | Logs                     | **Workers & Pages > tallybin-preview > Observability**, or `wrangler tail` (below) |
@@ -25,13 +25,13 @@ run page has a table of every check. Then, in this order:
 1. **Is it down?** Run the smoke test. It names the failing check:
 
    ```powershell
-   npm.cmd run smoke -- https://tallybin.autoshed.app
+   npm.cmd run smoke -- https://bowerkeep.autoshed.app
    ```
 
 2. **What is it saying?** `/healthz` names a bad setting or a missing migration:
 
    ```powershell
-   curl.exe -s https://tallybin.autoshed.app/healthz
+   curl.exe -s https://bowerkeep.autoshed.app/healthz
    ```
 
 3. **Did it start at a deploy?** The newest deployment's time against when the trouble started:
@@ -132,12 +132,12 @@ fixed.
 
 ### 4. Stripe webhook failing
 
-Checkout is off in Tallybin's preview on 2026-12-15 (`CHECKOUT_ENABLED` is `"false"`), so this can't happen yet. It
+Checkout is off in Bowerkeep's preview on 2026-12-15 (`CHECKOUT_ENABLED` is `"false"`), so this can't happen yet. It
 applies once checkout is on.
 
 - **You notice:** a user paid but has no access, or Stripe emails about failing deliveries.
 - **First look:** Stripe (Autoshed account, test mode) > **Developers > Webhooks >** this app's destination
-  (`https://tallybin.autoshed.app/api/stripe/webhook`) **> Event deliveries**: the failing events and the status the
+  (`https://bowerkeep.autoshed.app/api/stripe/webhook`) **> Event deliveries**: the failing events and the status the
   app answered. Then the Worker's side:
 
   ```powershell
@@ -160,7 +160,7 @@ applies once checkout is on.
   rejected); Resend > **Emails** (volume, bounces, complaints); the logs for `waitlist.rate_limited`,
   `turnstile.rejected` and `waitlist.honeypot`.
 - **Likely cause:** a script posting the public form.
-- **Fix (Zach):** Tallybin's waitlist form has no off switch (`WAITLIST_ENABLED` is the template's, not this app's):
+- **Fix (Zach):** Bowerkeep's waitlist form has no off switch (`WAITLIST_ENABLED` is the template's, not this app's):
   ask a session for a PR that tightens the limits or takes the form down. For sign-up, close it at once in the
   dashboard: **Workers & Pages > tallybin-preview > Settings > Variables and Secrets**, set `ACCESS_MODE` to
   `closed`, and **Deploy**. The next `npm.cmd run deploy:preview` puts back what `wrangler.jsonc` says, so ask for a
@@ -228,7 +228,7 @@ $email = (Read-Host "The requester's email address").Trim().ToLower(); $q = $ema
 What the app holds about a person: their waitlist row (email, business name, city, their answer about how they track
 things, and where they came from). Once accounts are open, also their account (name, email, when), their sign-in
 sessions (with the IP address and browser they signed in from), their notes and their purchases (no card data:
-Stripe holds that). On 2026-12-15 Tallybin is a landing page: sign-up and checkout are off, and the only account is
+Stripe holds that). On 2026-12-15 Bowerkeep is a landing page: sign-up and checkout are off, and the only account is
 Zach's admin. When the first version adds tables that hold customers' records, its PR adds them to the export and
 the delete below. Password hashes are left out. This writes one JSON file outside the repository:
 

@@ -201,7 +201,7 @@ describe("failure alerts", () => {
 
     expect(mailer.sent).toHaveLength(3);
     expect(mailer.sent[0]?.to).toBe("ops@example.test");
-    expect(mailer.sent[0]?.subject).toBe("[Tallybin preview] Failed: Server error on a page or API call");
+    expect(mailer.sent[0]?.subject).toBe("[Bowerkeep preview] Failed: Server error on a page or API call");
     expect(mailer.sent[0]?.text).toContain("Where: GET /a");
     expect(mailer.sent[0]?.text).toContain("Error: TypeError");
     const rows = await db.select().from(opsFailure).where(eq(opsFailure.key, "GET /a"));

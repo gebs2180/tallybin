@@ -203,7 +203,7 @@ const TABLES: { [K in UserOwnedTableName]: TableCase<(typeof USER_OWNED_TABLES)[
     row: (userId) => ({ id: crypto.randomUUID(), userId, body: "Alice's private note" }),
     change: { body: "changed" },
     async routes() {
-      // The template's example table: no Tallybin page reads or writes it. The export check below covers reads.
+      // The template's example table: no Bowerkeep page reads or writes it. The export check below covers reads.
     },
   },
   purchase: {

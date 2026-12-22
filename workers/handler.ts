@@ -1,6 +1,6 @@
 /**
  * The Worker's fetch handler, minus the React Router build (workers/app.ts plugs that in, tests plug in a stub).
- * For every request it:
+ * For every request it (after answering for the app's old address, old-host.ts):
  *  1. validates configuration (refusing to serve on a bad config, e.g. a live Stripe key without the production flag),
  *  2. builds the per-request app context that loaders and actions read with `getApp(context)`,
  *  3. runs React Router,
@@ -18,6 +18,7 @@ import { getAlertContext } from "../app/lib/mailer.server";
 import { reportError, routeKey, withRequestAlerts, type RequestAlerts } from "../app/lib/observability.server";
 import { countedView, recordPageView } from "../app/lib/page-views.server";
 import { applySecurityHeaders } from "../app/lib/security-headers.server";
+import { answerForOldHost } from "./old-host";
 
 export type RouterRequestHandler = (request: Request, context: RouterContextProvider) => Promise<Response>;
 
@@ -33,6 +34,9 @@ async function handle(
   requestId: string,
   alerts: RequestAlerts,
 ): Promise<Response> {
+  const moved = answerForOldHost(request);
+  if (moved) return moved;
+
   const url = new URL(request.url);
   let config;
   try {

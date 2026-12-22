@@ -6,7 +6,15 @@ The person who owns these apps is Zach: "Zach" below means him.
 
 ## What this is
 
-This app is **Tallybin** (`tallybin`). A ledger of the product professional organizers buy for each client: receipts, cards and returns.
+This app is **Bowerkeep** (`tallybin`). A ledger of the product professional organizers buy for each client: receipts, cards and returns.
+
+It was called Tallybin until 2026-12-21, when Zach renamed it: the old name is heard as "Taliban" when spoken. The
+GitHub repository (`gebs2180/tallybin`), the local folder and package, the Workers (`tallybin`, `tallybin-preview`) and
+the D1 databases (`tallybin-local`, `tallybin-preview`, `tallybin-production`) keep the old name, because changing
+them means moving data, secrets or access. Everything a person sees says Bowerkeep. The address is
+`bowerkeep.autoshed.app`; `tallybin.autoshed.app` only redirects there (`workers/old-host.ts`), refuses anything but
+`GET` and `HEAD`, and stays a Custom Domain of the preview. `test/node/app-name.test.ts` and
+`test/workers/old-host.test.ts` hold all this. (Autonomy main session, 2026-12-21, autonomy PR #240)
 
 A small full-stack web app that runs on Cloudflare Workers: server-rendered React pages, email + password accounts,
 a D1 (SQLite) database and Stripe Checkout in test mode. It started as a copy of `gebs2180/app-template`.
@@ -16,7 +24,7 @@ Plans and decisions live in `gebs2180/autonomy`.
 
 The one job: an organizer logs what she buys for each client, ticks what the client kept, and sees what goes back and
 what the client owes. Scope is the app-first review (`gebs2180/autonomy`, `docs/reviews/2026-12-14-app-first-plan.md`,
-section 3, "Tallybin").
+section 3, "Tallybin", the app's name then).
 
 - Tables (`app/db/schema.ts`): `client` (label, project, `archived_at`), `card` (a typed label) and `client_purchase`
   (item, store, `cost_cents`, card, `bought_on`, status `undecided` / `kept` / `to_return` / `returned`, `return_by`,
@@ -63,7 +71,7 @@ plan is `docs/tests/2026-12-organizer-ledger-test-plan.md` in `gebs2180/autonomy
   `databaseHooks.user.create.before` claims one use atomically. Codes are 26 characters, stored as a SHA-256 hash,
   single- or multi-use (1 to 100), expire (1 to 90 days) and are revocable; the link (`/sign-up?invite=<code>`) is
   shown once. "Create account" links show only while `"open"`; existing accounts sign in in every mode. Every new
-  account gets a welcome email once its address is confirmed. Which mode Tallybin uses is Zach's call.
+  account gets a welcome email once its address is confirmed. Which mode Bowerkeep uses is Zach's call.
 - Early access (Zach, 2026-12-18, autonomy PR #155): free, invite-only accounts on preview, not a launch. Preview sets
   `ACCESS_MODE` `"invite"` and `EARLY_ACCESS_BANNER` `"true"` (a site-wide notice that accounts are free early
   access, `EarlyAccessBanner` in `app/components/site-notices.tsx`); local and production stay `"closed"` with the
@@ -149,7 +157,7 @@ app/
   entry.server.tsx         SSR with a per-request CSP nonce
   app.css                  Design tokens (must match DESIGN.md)
 workers/app.ts             Worker entry (Sentry only with a DSN); workers/handler.ts does config checks, context,
-                           headers, logging; workers/scheduled.ts runs the Cron Triggers (app/lib/jobs.server.ts)
+                           headers, logging; workers/old-host.ts redirects the old address; workers/scheduled.ts runs the Cron Triggers (app/lib/jobs.server.ts)
 migrations/                SQL migrations (generated; review before applying)
 scripts/                   setup-local, seed, smoke, check-deploy, preview-url, new-app (Node, run with type
                            stripping)
@@ -500,7 +508,7 @@ No retries are configured: a test that fails once has failed. On failure the tra
 - Sample data is added when the address is confirmed (the first sign-in, since confirming signs the user in), and
   flagged per row rather than tracked per account, so clearing it is one query and the pass-mark counts skip it.
   Feedback reaches Zach by email, not in `/admin`, which keeps showing counts only. The terms promise 30 days'
-  notice by email before Tallybin stops, as the app-first review's "Real customer data" section proposes; the terms
+  notice by email before Bowerkeep stops, as the app-first review's "Real customer data" section proposes; the terms
   and privacy wording are Zach's to change. (Session, 2026-12-19)
 - Held majors: TypeScript 7 until typescript-eslint supports it, ESLint 10 until eslint-plugin-jsx-a11y does, and
   `@types/node` follows the Node runtime major (24). (Zach, 2026-12-04)

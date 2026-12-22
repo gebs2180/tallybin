@@ -1,5 +1,5 @@
 /**
- * What Tallybin stores and why. Promises the code keeps: change this page with the schema (app/db/schema.ts, the
+ * What Bowerkeep stores and why. Promises the code keeps: change this page with the schema (app/db/schema.ts, the
  * auth tables, USER_OWNED_TABLES) and the home page's privacy note.
  */
 import { Link } from "react-router";

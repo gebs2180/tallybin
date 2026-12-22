@@ -1,4 +1,4 @@
-# Tallybin
+# Bowerkeep
 
 A ledger of the product professional organizers buy for each client: receipts, cards and returns.
 
@@ -68,5 +68,5 @@ database and secrets (`BETTER_AUTH_SECRET`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK
 `TURNSTILE_SECRET_KEY`), set with `npx wrangler secret put <NAME> --env <environment>`. The Worker validates its configuration on every request
 and refuses to serve with a missing secret, a placeholder value or a live Stripe key outside production.
 
-The preview's address is https://tallybin.autoshed.app. [docs/deploy.md](docs/deploy.md) is the runbook for deploying
+The preview's address is https://bowerkeep.autoshed.app. [docs/deploy.md](docs/deploy.md) is the runbook for deploying
 it and tearing it down.
