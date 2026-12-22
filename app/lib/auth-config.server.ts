@@ -13,6 +13,7 @@ import type { Database } from "../db/client.server";
 import * as schema from "../db/schema";
 import { deleteAccountLeftovers } from "./account.server";
 import type { AppConfig } from "./config.server";
+import { choosePasswordPath, confirmAfterReset, rememberSignUp } from "./email-confirmation.server";
 import { passwordResetEmail, verificationEmail, welcomeEmail } from "./emails";
 import type { Mailer } from "./email.server";
 import { claimInvite, INVITE_FIELD, isInviteUsable } from "./invites.server";
@@ -57,6 +58,21 @@ export function createAuth({ db, config, mailer, waitUntil, appName }: AuthDeps)
     return Promise.resolve();
   }
 
+  /** Once, when the address is first confirmed. */
+  async function onConfirmed(user: { id: string; email: string }): Promise<void> {
+    // Sample data for the first screen, before the welcome email points at it. A failure here only loses the
+    // sample: the account and the sign-in go on.
+    await addSampleData(db, user.id).catch((error: unknown) => {
+      log.error("sample_data.failed", { error: serializeError(error) });
+    });
+    return sendInBackground("welcome", () =>
+      mailer.send({
+        to: user.email,
+        ...welcomeEmail({ appName, url: `${config.appUrl}/dashboard`, canReply: Boolean(config.supportEmail) }),
+      }),
+    );
+  }
+
   return betterAuth({
     appName,
     baseURL: config.appUrl,
@@ -76,6 +92,9 @@ export function createAuth({ db, config, mailer, waitUntil, appName }: AuthDeps)
         sendInBackground("password-reset", () =>
           mailer.send({ to: user.email, ...passwordResetEmail({ appName, url }) }),
         ),
+      onPasswordReset: async ({ user }) => {
+        if (await confirmAfterReset(db, user.id)) await onConfirmed(user);
+      },
     },
     user: {
       // The account page's "Delete my account" (app/routes/account.tsx). The user row's foreign keys delete or
@@ -91,8 +110,12 @@ export function createAuth({ db, config, mailer, waitUntil, appName }: AuthDeps)
     databaseHooks: {
       user: {
         create: {
+          // An address in ADMIN_EMAILS gets its account from `npm run admin:create`, never from public sign-up. Better
+          // Auth answers a FORBIDDEN here as it answers an address that already has an account, so nobody can use
+          // sign-up to find out which addresses these are.
           // ACCESS_MODE "invite": every new user uses one use of a valid code, claimed atomically, or isn't created.
-          before: async (_user, ctx) => {
+          before: async (newUser, ctx) => {
+            if (config.adminEmails.includes(newUser.email.toLowerCase())) throw new APIError("FORBIDDEN");
             if (byInvite && !(await claimInvite(db, inviteCodeOf(ctx?.body)))) {
               throw new APIError("BAD_REQUEST", INVITE_REFUSED);
             }
@@ -116,6 +139,13 @@ export function createAuth({ db, config, mailer, waitUntil, appName }: AuthDeps)
             throw new APIError("BAD_REQUEST", { code: "PASSWORD_REQUIRED", message: "Enter your password." });
           }
         }
+        if (ctx.path === "/verify-email") {
+          const path = await choosePasswordPath(ctx);
+          if (path) throw ctx.redirect(`${config.appUrl}${path}`);
+        }
+      }),
+      after: createAuthMiddleware(async (ctx) => {
+        if (ctx.path === "/sign-up/email") await rememberSignUp(ctx);
       }),
     },
     emailVerification: {
@@ -124,20 +154,8 @@ export function createAuth({ db, config, mailer, waitUntil, appName }: AuthDeps)
       sendOnSignIn: true,
       autoSignInAfterVerification: true,
       expiresIn: 60 * 60,
-      // Once, when the address is first confirmed (Better Auth skips this for an address already confirmed).
-      afterEmailVerification: async (user) => {
-        // Sample data for the first screen, before the welcome email points at it. A failure here only loses the
-        // sample: the account and the sign-in go on.
-        await addSampleData(db, user.id).catch((error: unknown) => {
-          log.error("sample_data.failed", { error: serializeError(error) });
-        });
-        return sendInBackground("welcome", () =>
-          mailer.send({
-            to: user.email,
-            ...welcomeEmail({ appName, url: `${config.appUrl}/dashboard`, canReply: Boolean(config.supportEmail) }),
-          }),
-        );
-      },
+      // Better Auth skips this for an address already confirmed.
+      afterEmailVerification: onConfirmed,
       sendVerificationEmail: ({ user, url }) =>
         sendInBackground("verification", () => mailer.send({ to: user.email, ...verificationEmail({ appName, url }) })),
     },
