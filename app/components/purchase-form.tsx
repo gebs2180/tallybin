@@ -1,5 +1,5 @@
 /** The purchase form, for logging a new purchase and for editing one. */
-import { useEffect, useRef, useState } from "react";
+import { type SubmitEvent, useEffect, useRef, useState } from "react";
 import { Form, useNavigation } from "react-router";
 
 import { FormAlert } from "~/components/form-alert";
@@ -30,6 +30,19 @@ export interface PurchaseFormResult {
 
 const selectClass =
   "h-9 w-full rounded-md border border-input bg-background px-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none";
+
+/**
+ * A half-typed day ("01/15/yyyy") is sent as an empty one, so an optional day would be dropped without a word. The
+ * browser knows the difference: stop the save and let it point at the field.
+ */
+function stopOnHalfTypedDay(event: SubmitEvent<HTMLFormElement>) {
+  const halfTyped = [...event.currentTarget.querySelectorAll<HTMLInputElement>('input[type="date"]')].find(
+    (input) => input.validity.badInput,
+  );
+  if (!halfTyped) return;
+  event.preventDefault();
+  halfTyped.reportValidity();
+}
 
 export function PurchaseForm({
   mode,
@@ -73,7 +86,7 @@ export function PurchaseForm({
   }, [result?.savedAnother]);
 
   return (
-    <Form method="post" className="flex flex-col gap-5" noValidate>
+    <Form method="post" className="flex flex-col gap-5" noValidate onSubmit={stopOnHalfTypedDay}>
       {result?.message ? <FormAlert tone={result.ok ? "success" : "error"} title={result.message} /> : null}
 
       {clients ? (

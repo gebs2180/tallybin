@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { data, Link, redirect, useFetcher, useNavigation } from "react-router";
 
 import { FormAlert } from "~/components/form-alert";
-import { TextField } from "~/components/ledger";
+import { TextField, useLocalToday } from "~/components/ledger";
 import { SampleNotice } from "~/components/sample-notice";
 import { TextLink } from "~/components/text-link";
 import { Badge } from "~/components/ui/badge";
@@ -45,9 +45,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     sample,
     toReturn: {
       count: toReturn.length,
-      overdue: toReturn.filter((row) => row.returnBy !== null && row.returnBy < today).length,
-      next: toReturn[0]?.returnBy ?? null,
+      // The days, not a count of the late ones: "late" is by the organizer's own day, which only the page knows.
+      returnByDays: toReturn.flatMap((row) => row.returnBy ?? []),
     },
+    today,
     purchases,
     product: EXAMPLE_PRODUCT,
     showCheckout: config.features.checkout,
@@ -119,7 +120,7 @@ const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeS
 type ClientSummary = Route.ComponentProps["loaderData"]["clients"][number];
 
 export default function Dashboard({ loaderData, actionData }: Route.ComponentProps) {
-  const { clients, sample, toReturn, purchases, product, showCheckout, checkoutEnabled, checkoutCancelled } =
+  const { clients, sample, toReturn, today, purchases, product, showCheckout, checkoutEnabled, checkoutCancelled } =
     loaderData;
   const navigation = useNavigation();
   const checkoutPending = navigation.state !== "idle" && navigation.formData?.get("intent") === "checkout";
@@ -137,7 +138,7 @@ export default function Dashboard({ loaderData, actionData }: Route.ComponentPro
       {sample ? <SampleNotice /> : null}
       {actionData?.intent === "clear-sample" ? <FormAlert tone="success" title="Sample data cleared." /> : null}
 
-      <ToReturnSummary {...toReturn} />
+      <ToReturnSummary {...toReturn} serverToday={today} />
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <section aria-labelledby="clients-heading" className="flex flex-col gap-3">
@@ -232,7 +233,17 @@ export default function Dashboard({ loaderData, actionData }: Route.ComponentPro
   );
 }
 
-function ToReturnSummary({ count, overdue }: { count: number; overdue: number; next: string | null }) {
+function ToReturnSummary({
+  count,
+  returnByDays,
+  serverToday,
+}: {
+  count: number;
+  returnByDays: string[];
+  serverToday: string;
+}) {
+  const today = useLocalToday(serverToday);
+  const overdue = returnByDays.filter((day) => day < today).length;
   if (count === 0) {
     return <p className="text-sm text-muted-foreground">Nothing to return right now.</p>;
   }
