@@ -37,7 +37,7 @@ export const USER_OWNED_TABLES = {
   clientPurchase,
   /** What the user sent through the feedback box. */
   feedback,
-  /** The template's example table; no page uses it in Tallybin. */
+  /** The template's example table; no page uses it in Bowerkeep. */
   note,
   /** Rows are written by the Stripe webhook; users only read them. `user_id` is set null when a user is deleted. */
   purchase,
