@@ -1,9 +1,10 @@
 /**
  * Sample data: one client with a shopping trip, added when an account's address is confirmed, so the first screen
  * shows what the ledger does. Every sample row carries `sample = true`: the admin usage counts leave them out, and
- * "Clear sample data" removes them. Written through `ownedBy`, like any of the user's rows.
+ * "Clear sample data" removes them, except what the user has made their own. Written through `ownedBy`, like any of
+ * the user's rows.
  */
-import { and, eq, inArray, or } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, notInArray } from "drizzle-orm";
 
 import type { Database } from "../db/client.server";
 import { ownedBy, type OwnedQueries } from "../db/owned.server";
@@ -57,37 +58,37 @@ export async function addSampleData(db: Database, userId: string, today = utcTod
   ]);
 }
 
+/**
+ * Whether there is sample data to clear: the sample client is still there. Sample purchases go when it does, and one
+ * moved to a client of the user's own is theirs (`clearSampleData`).
+ */
 export async function hasSampleData(mine: OwnedQueries): Promise<boolean> {
-  if (await mine.select(clientPurchase, { id: clientPurchase.id }, eq(clientPurchase.sample, true)).get()) return true;
   return Boolean(await mine.select(client, { id: client.id }, eq(client.sample, true)).get());
 }
 
 /**
- * Removes the sample purchases, then the sample clients and cards that nothing real uses. A real purchase logged
- * against the sample client keeps it (and its card) in place, as the user's own. Safe to run again if it stops half
- * way.
+ * Removes the purchases still on the sample client, then the sample clients and cards that nothing left uses. A sample
+ * purchase the user moved to a client of their own stays, and so does a real one logged on the sample client; what they
+ * use (client, card) stays with them, as the user's own. A moved purchase keeps its flag: nobody logged it, so it isn't
+ * use (`usageCounts`), and with no sample client left nothing here can delete it.
+ *
+ * One batch, so one transaction: it clears everything or nothing, and a purchase moved or logged meanwhile can't fall
+ * between a check and a delete.
  */
 export async function clearSampleData(db: Database, userId: string) {
   const mine = ownedBy(db, userId);
-  await mine.delete(clientPurchase, eq(clientPurchase.sample, true));
-  const [sampleClients, sampleCards] = await Promise.all([
+  const onSampleClient = inArray(
+    clientPurchase.clientId,
     mine.select(client, { id: client.id }, eq(client.sample, true)),
-    mine.select(card, { id: card.id }, eq(card.sample, true)),
-  ]);
-  if (sampleClients.length === 0 && sampleCards.length === 0) return;
-  const ids = [...sampleClients.map((row) => row.id), ...sampleCards.map((row) => row.id)];
-  // What real purchases still point at; the sample rows are few, so this is one small query.
-  const used = await mine.select(
-    clientPurchase,
-    { clientId: clientPurchase.clientId, cardId: clientPurchase.cardId },
-    or(inArray(clientPurchase.clientId, ids), inArray(clientPurchase.cardId, ids)),
   );
-  const usedIds = new Set(used.flatMap((row) => [row.clientId, row.cardId]));
-  const clientIds = sampleClients.map((row) => row.id).filter((id) => !usedIds.has(id));
-  const cardIds = sampleCards.map((row) => row.id).filter((id) => !usedIds.has(id));
-  if (clientIds.length > 0) await mine.delete(client, and(eq(client.sample, true), inArray(client.id, clientIds)));
-  if (cardIds.length > 0) await mine.delete(card, and(eq(card.sample, true), inArray(card.id, cardIds)));
-  // What a real purchase uses stays, and becomes the user's own: no longer sample data.
-  await mine.update(client, { sample: false }, eq(client.sample, true));
-  await mine.update(card, { sample: false }, eq(card.sample, true));
+  const usedClients = mine.select(clientPurchase, { id: clientPurchase.clientId });
+  // Without the nulls: `not in` a list that holds a null matches nothing.
+  const usedCards = mine.select(clientPurchase, { id: clientPurchase.cardId }, isNotNull(clientPurchase.cardId));
+  await db.batch([
+    mine.delete(clientPurchase, and(eq(clientPurchase.sample, true), onSampleClient)),
+    mine.delete(client, and(eq(client.sample, true), notInArray(client.id, usedClients))),
+    mine.delete(card, and(eq(card.sample, true), notInArray(card.id, usedCards))),
+    mine.update(client, { sample: false }, eq(client.sample, true)),
+    mine.update(card, { sample: false }, eq(card.sample, true)),
+  ]);
 }
