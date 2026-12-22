@@ -136,7 +136,13 @@ export default function Dashboard({ loaderData, actionData }: Route.ComponentPro
       </header>
 
       {sample ? <SampleNotice /> : null}
-      {actionData?.intent === "clear-sample" ? <FormAlert tone="success" title="Sample data cleared." /> : null}
+      {actionData?.intent === "clear-sample" ? (
+        <FormAlert tone="success" title="Sample data cleared.">
+          {clients.some((row) => row.purchases > 0)
+            ? "The purchases you added or moved to your own clients are still here."
+            : null}
+        </FormAlert>
+      ) : null}
 
       <ToReturnSummary {...toReturn} serverToday={today} />
 

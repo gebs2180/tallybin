@@ -9,7 +9,7 @@ import { card, client, clientPurchase, feedback, user } from "~/db/schema";
 import { createAuth } from "~/lib/auth-config.server";
 import type { EmailMessage } from "~/lib/email.server";
 import { listClients } from "~/lib/ledger.server";
-import { addSampleData, clearSampleData, hasSampleData } from "~/lib/sample-data.server";
+import { addSampleData, clearSampleData, hasSampleData, SAMPLE_CARDS } from "~/lib/sample-data.server";
 import { usageCounts } from "~/lib/usage.server";
 import * as dashboard from "~/routes/dashboard";
 import * as feedbackRoute from "~/routes/feedback";
@@ -166,6 +166,118 @@ describe("sample data", () => {
       { id: sampleClient, sample: false },
     ]);
     expect(await hasSampleData(mine)).toBe(false);
+  });
+
+  /** A new account with the sample data and one client of its own. */
+  async function withRealClient() {
+    const someone = await newUser();
+    const { app } = createAppContext();
+    const mine = ownedBy(app.db, someone.id);
+    await addSampleData(app.db, someone.id);
+    const sampleClient = (await listClients(mine))[0]?.id ?? "";
+    const realClient = crypto.randomUUID();
+    await mine.insert(client, { id: realClient, label: "Real client" });
+    const move = (item: string, changes: Partial<typeof clientPurchase.$inferInsert> = {}) =>
+      mine.update(clientPurchase, { ...changes, clientId: realClient }, eq(clientPurchase.item, item));
+    return { someone, db: app.db, mine, sampleClient, realClient, move };
+  }
+
+  it("keeps sample purchases moved to a real client, whatever their status, unchanged", async () => {
+    const { someone, db, mine, realClient, move } = await withRealClient();
+    await move("6 clear pantry bins", { item: "Real bins", costCents: 12_345 });
+    await move("2 turntables, 11 in", { invoicedOn: "2026-12-20" });
+    await move("4 wire baskets");
+    await move("3 shoe racks", { status: "returned", returnedOn: "2026-12-21" });
+    await move("Drawer dividers");
+    const moved = () =>
+      mine
+        .select(
+          clientPurchase,
+          {
+            id: clientPurchase.id,
+            clientId: clientPurchase.clientId,
+            item: clientPurchase.item,
+            store: clientPurchase.store,
+            costCents: clientPurchase.costCents,
+            cardId: clientPurchase.cardId,
+            boughtOn: clientPurchase.boughtOn,
+            status: clientPurchase.status,
+            returnBy: clientPurchase.returnBy,
+            returnedOn: clientPurchase.returnedOn,
+            invoicedOn: clientPurchase.invoicedOn,
+          },
+          eq(clientPurchase.clientId, realClient),
+        )
+        .orderBy(clientPurchase.id);
+    const before = await moved();
+    expect(before).toHaveLength(5);
+    const realBefore = (await usageCounts(db)).realPurchaseWithin14Days;
+
+    await clearSampleData(db, someone.id);
+
+    expect(await moved()).toEqual(before);
+    // "Label tape, 2 rolls" stayed on the sample client, so it went with it.
+    expect(await mine.select(clientPurchase, { id: clientPurchase.id })).toHaveLength(5);
+    // Nobody logged them, so they don't count towards the pass mark.
+    expect((await usageCounts(db)).realPurchaseWithin14Days).toBe(realBefore);
+    expect(await listClients(mine)).toMatchObject([{ id: realClient, purchases: 5, toReturn: 1, owesCents: 12_345 }]);
+    // Both cards are on a moved purchase: they stay, as the user's own.
+    const cards = await mine.select(card, { label: card.label, sample: card.sample }).orderBy(card.label);
+    expect(cards).toEqual([...SAMPLE_CARDS].sort().map((label) => ({ label, sample: false })));
+    expect(await hasSampleData(mine)).toBe(false);
+
+    // Running it again changes nothing.
+    await clearSampleData(db, someone.id);
+    expect(await moved()).toEqual(before);
+  });
+
+  it("removes the sample card no kept purchase uses", async () => {
+    const { someone, db, mine, move } = await withRealClient();
+    await move("6 clear pantry bins");
+    await clearSampleData(db, someone.id);
+    expect(await mine.select(card, { label: card.label })).toEqual([{ label: SAMPLE_CARDS[0] }]);
+  });
+
+  it("keeps a moved purchase and a sample client that holds a real one, and removes the sample rest", async () => {
+    const { someone, db, mine, sampleClient, realClient, move } = await withRealClient();
+    await move("6 clear pantry bins");
+    await mine.insert(clientPurchase, {
+      clientId: sampleClient,
+      item: "Real basket",
+      costCents: 1200,
+      boughtOn: "2026-12-19",
+    });
+    await clearSampleData(db, someone.id);
+    const rows = await mine
+      .select(clientPurchase, { item: clientPurchase.item, clientId: clientPurchase.clientId })
+      .orderBy(clientPurchase.item);
+    expect(rows).toEqual([
+      { item: "6 clear pantry bins", clientId: realClient },
+      { item: "Real basket", clientId: sampleClient },
+    ]);
+    expect((await listClients(mine)).map((row) => row.sample)).toEqual([false, false]);
+  });
+
+  it("isn't left when only a moved purchase is: the sample client was deleted by hand", async () => {
+    const { someone, db, mine, sampleClient, move } = await withRealClient();
+    await move("6 clear pantry bins");
+    await mine.delete(client, eq(client.id, sampleClient));
+    expect(await hasSampleData(mine)).toBe(false);
+    // A click on a page loaded before that still keeps it.
+    await clearSampleData(db, someone.id);
+    expect(await mine.select(clientPurchase, { item: clientPurchase.item })).toEqual([{ item: "6 clear pantry bins" }]);
+  });
+
+  it("clears only the caller's own sample data", async () => {
+    const { someone, db } = await withRealClient();
+    const other = await newUser();
+    await addSampleData(db, other.id);
+    await clearSampleData(db, someone.id);
+    expect(await listClients(ownedBy(db, other.id))).toMatchObject([{ sample: true, purchases: 6 }]);
+    expect(await ownedBy(db, other.id).select(card, { sample: card.sample })).toEqual([
+      { sample: true },
+      { sample: true },
+    ]);
   });
 
   it("shows a notice on the client list while it's there", async () => {
