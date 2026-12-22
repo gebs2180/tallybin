@@ -58,7 +58,7 @@ export default function NewPurchase({ loaderData, actionData }: Route.ComponentP
   const { client, cards, stores, today } = loaderData;
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 py-8 sm:py-12">
-      <p className="text-sm">
+      <p className="text-sm wrap-anywhere">
         <TextLink to={`/clients/${client.id}`}>Back to {client.label}</TextLink>
       </p>
       <h1 className="text-3xl font-semibold tracking-tight break-words">Log a purchase for {client.label}</h1>
