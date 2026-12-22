@@ -1,6 +1,6 @@
-# Tallybin's demo video
+# Bowerkeep's demo video
 
-A 75-second narrated video that shows a professional organizer what Tallybin does. Everything is made on this computer:
+A 76-second narrated video that shows a professional organizer what Bowerkeep does. Everything is made on this computer:
 nothing is uploaded, and no account or paid service is used.
 
 ## Render it
@@ -16,12 +16,12 @@ On Windows use `npm.cmd`. It builds the app, captures its screens from a local r
 narration, draws every frame and encodes. The first run downloads the voice model (326 MB) from Hugging Face into
 `.cache/`. Everything rendered goes to `out/`, which git ignores:
 
-| File                         | What it is                             |
-| ---------------------------- | -------------------------------------- |
-| `out/tallybin.mp4`           | The video, 1920x1080 H.264, with voice |
-| `out/tallybin-silent.mp4`    | The same picture without sound         |
-| `out/tallybin-thumbnail.png` | The thumbnail                          |
-| `script.md`, `tallybin.vtt`  | The script and captions (committed)    |
+| File                          | What it is                             |
+| ----------------------------- | -------------------------------------- |
+| `out/bowerkeep.mp4`           | The video, 1920x1080 H.264, with voice |
+| `out/bowerkeep-silent.mp4`    | The same picture without sound         |
+| `out/bowerkeep-thumbnail.png` | The thumbnail                          |
+| `script.md`, `bowerkeep.vtt`  | The script and captions (committed)    |
 
 `npm --prefix video run check` then measures the length, codecs and loudness, compares what a speech-to-text model
 hears with the script, and saves a still for every second to `out/stills/`. Add `-- --reuse` to the render command to

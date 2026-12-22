@@ -1,7 +1,7 @@
 /* global window */
 /**
  * Renders the video: captures the app's screens, makes the narration, draws every frame and encodes. Also rewrites
- * script.md and tallybin.vtt, whose times come from the narration.
+ * script.md and bowerkeep.vtt, whose times come from the narration.
  *
  *   npm --prefix video run render              everything
  *   npm --prefix video run render -- --reuse   keep the last captured screens
@@ -84,7 +84,7 @@ async function drawFrames(scenes, frameCount) {
   };
   const poster = await open(true);
   await poster.evaluate(() => window.seek(0));
-  await poster.screenshot({ path: path("out/tallybin-thumbnail.png") });
+  await poster.screenshot({ path: path("out/bowerkeep-thumbnail.png") });
   await poster.close();
   let next = 0;
   await Promise.all(
@@ -103,7 +103,7 @@ async function drawFrames(scenes, frameCount) {
 }
 
 async function encode() {
-  const silent = `${out}tallybin-silent.mp4`;
+  const silent = `${out}bowerkeep-silent.mp4`;
   await run(ffmpeg, [
     ...["-y", "-v", "error", "-framerate", `${FPS}`, "-i", `${out}frames/%05d.jpg`],
     ...["-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p"],
@@ -122,7 +122,7 @@ async function encode() {
   await run(ffmpeg, [
     ...["-y", "-v", "error", "-i", silent, "-i", `${out}narration.wav`, "-map", "0:v", "-map", "1:a", "-af", second],
     ...["-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-movflags", "+faststart"],
-    `${out}tallybin.mp4`,
+    `${out}bowerkeep.mp4`,
   ]);
 }
 
@@ -143,7 +143,7 @@ async function writeScript(scenes) {
   writeFileSync(path("script.md"), await prettier.format(text, { ...options, parser: "markdown" }));
   const cues = scenes.flatMap((scene) => scene.lines);
   writeFileSync(
-    path("tallybin.vtt"),
+    path("bowerkeep.vtt"),
     `WEBVTT\n\n${cues.map((cue) => `${vttClock(cue.start)} --> ${vttClock(cue.end)}\n${cue.caption}\n`).join("\n")}`,
   );
 }
@@ -161,4 +161,4 @@ writeFileSync(path("out/timeline.json"), JSON.stringify(scenes, null, 2));
 await writeScript(scenes);
 await drawFrames(scenes, Math.ceil(length * FPS));
 await encode();
-console.info(`Done: ${out}tallybin.mp4, tallybin-silent.mp4 and tallybin-thumbnail.png`);
+console.info(`Done: ${out}bowerkeep.mp4, bowerkeep-silent.mp4 and bowerkeep-thumbnail.png`);
