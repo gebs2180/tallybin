@@ -136,6 +136,14 @@ describe("purchase input", () => {
     for (const bad of ["", "-5", "1.999", "abc", "1e3", "12.3.4"]) expect(parseCostCents(bad), bad).toBeNull();
   });
 
+  it("takes a comma only between thousands, so a decimal comma isn't read as a hundred times the cost", () => {
+    expect(parseCostCents("1,299.50")).toBe(129_950);
+    expect(parseCostCents("$100,000")).toBe(10_000_000);
+    for (const bad of ["89,94", "1,5", "1,29", "1,2,3", "1299,00", "12,34.56", ",99", "1,000,", "1,2999"]) {
+      expect(parseCostCents(bad), bad).toBeNull();
+    }
+  });
+
   it("checks days and drops a returned-on day unless it went back", () => {
     expect(isCalendarDay("2026-02-29")).toBe(false);
     expect(isCalendarDay("2028-02-29")).toBe(true);
@@ -227,6 +235,35 @@ describe("a client's ledger", () => {
     expect(await act(who, form)).toMatchObject({ ok: true, message: "Marked 130 items as invoiced." });
   });
 
+  it("counts every purchase, however many there are, on every page that totals them", async () => {
+    const who = await organizerWithClient();
+    const { app } = createAppContext();
+    const rows = Array.from({ length: 1010 }, (_, index) => ({
+      id: crypto.randomUUID(),
+      userId: who.id,
+      clientId: who.clientId,
+      item: "Bin",
+      costCents: 100,
+      boughtOn: "2026-12-08",
+      status: index < 505 ? ("kept" as const) : ("to_return" as const),
+    }));
+    const statements = Array.from({ length: Math.ceil(rows.length / 5) }, (_, index) =>
+      app.db.insert(clientPurchase).values(rows.slice(index * 5, index * 5 + 5)),
+    );
+    await app.db.batch(statements as [(typeof statements)[number]]);
+
+    const list = await dashboard.loader(args(get("/dashboard", who.cookie)));
+    expect(list.clients.find((row) => row.id === who.clientId)).toMatchObject({ purchases: 1010, owesCents: 50_500 });
+    expect(list.toReturn.count).toBe(505);
+    expect((await toReturn.loader(args(get("/to-return", who.cookie)))).rows).toHaveLength(505);
+
+    const shown = await page(who);
+    expect(shown.purchases).toHaveLength(1010);
+    const form = new URLSearchParams({ intent: "invoice", today: utcToday() });
+    for (const row of shown.purchases) if (row.status === "kept") form.append("purchaseId", row.id);
+    expect(await act(who, form)).toMatchObject({ ok: true, message: "Marked 505 items as invoiced." });
+  });
+
   it("gives the invoice text one line per kept item and the total", () => {
     const text = invoiceText(
       "Client 14 · Pantry + mudroom",
@@ -279,6 +316,15 @@ describe("a client's ledger", () => {
       costCents: 1200,
       status: "kept",
     });
+  });
+
+  it("offers a purchase's clients with their projects, so two projects for one client can be told apart", async () => {
+    const who = await organizerWithClient();
+    const row = await logPurchase(who);
+    const { app } = createAppContext();
+    await app.db.insert(client).values({ userId: who.id, label: "Client 14", project: "Garage" });
+    const shown = await purchaseEdit.loader(args(get(`/purchases/${row.id}`, who.cookie), { purchaseId: row.id }));
+    expect(shown.clients.map((option) => option.name)).toEqual(["Client 14 · Garage", "Client 14 · Pantry + mudroom"]);
   });
 
   it("deletes a card without losing its purchases, and a client with its purchases", async () => {

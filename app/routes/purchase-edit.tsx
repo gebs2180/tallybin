@@ -27,11 +27,18 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
   const [cards, stores, clients] = await Promise.all([
     listCards(mine),
     listStores(mine),
-    mine.select(client, { id: client.id, label: client.label }).orderBy(client.label).limit(500),
+    mine
+      .select(client, { id: client.id, label: client.label, project: client.project })
+      .orderBy(client.label, client.project),
   ]);
   return {
     purchase: found,
-    clients,
+    // With the project: one client can be on the list once per project, under the same label.
+    clients: clients.map((row) => ({
+      id: row.id,
+      label: row.label,
+      name: row.project ? `${row.label} · ${row.project}` : row.label,
+    })),
     cards: cards.map((row) => row.label),
     stores,
     today: utcToday(),
@@ -95,7 +102,7 @@ export default function EditPurchase({ loaderData, actionData }: Route.Component
         cards={cards}
         stores={stores}
         result={actionData}
-        clients={clients}
+        clients={clients.map((row) => ({ id: row.id, label: row.name }))}
       />
       <details className="rounded-xl border border-border p-4">
         <summary className="cursor-pointer rounded-sm font-medium text-destructive">Delete this purchase</summary>

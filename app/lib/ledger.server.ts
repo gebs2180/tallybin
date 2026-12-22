@@ -24,9 +24,6 @@ export function localToday(sent: string, now = Date.now()): string {
   return isCalendarDay(sent) && Math.abs(daysBetween(utc, sent)) <= 1 ? sent : utc;
 }
 
-/** At most this many rows on one page; more than any organizer's single client. */
-const PAGE_LIMIT = 500;
-
 export async function listClients(mine: OwnedQueries) {
   const [clients, totals] = await Promise.all([
     mine
@@ -37,8 +34,7 @@ export async function listClients(mine: OwnedQueries) {
         archivedAt: client.archivedAt,
         sample: client.sample,
       })
-      .orderBy(desc(client.updatedAt))
-      .limit(PAGE_LIMIT),
+      .orderBy(desc(client.updatedAt)),
     mine
       .select(clientPurchase, {
         clientId: clientPurchase.clientId,
@@ -80,7 +76,7 @@ export async function findClient(mine: OwnedQueries, clientId: string) {
 }
 
 export async function listCards(mine: OwnedQueries) {
-  return mine.select(card, { id: card.id, label: card.label }).orderBy(asc(card.label)).limit(PAGE_LIMIT);
+  return mine.select(card, { id: card.id, label: card.label }).orderBy(asc(card.label));
 }
 
 /** The caller's card with this label (any case), made when there is none. Null for no label. */
@@ -107,13 +103,12 @@ const purchaseFields = {
   invoicedOn: clientPurchase.invoicedOn,
 };
 
-/** One client's purchases, newest day first, with each card's label. */
+/** One client's purchases, newest day first, with each card's label. All of them: the page's totals are their sums. */
 export async function listClientPurchases(mine: OwnedQueries, clientId: string) {
   const [rows, cards] = await Promise.all([
     mine
       .select(clientPurchase, purchaseFields, eq(clientPurchase.clientId, clientId))
-      .orderBy(desc(clientPurchase.boughtOn), desc(clientPurchase.createdAt))
-      .limit(PAGE_LIMIT),
+      .orderBy(desc(clientPurchase.boughtOn), desc(clientPurchase.createdAt)),
     listCards(mine),
   ]);
   return withCardLabels(rows, cards);
@@ -134,10 +129,9 @@ export async function listToReturn(mine: OwnedQueries) {
         asc(clientPurchase.returnBy),
         asc(clientPurchase.boughtOn),
         asc(clientPurchase.createdAt),
-      )
-      .limit(PAGE_LIMIT),
+      ),
     listCards(mine),
-    mine.select(client, { id: client.id, label: client.label }).limit(PAGE_LIMIT * 2),
+    mine.select(client, { id: client.id, label: client.label }),
   ]);
   const clientLabels = new Map(clients.map((row) => [row.id, row.label]));
   return withCardLabels(rows, cards).map((row) => ({ ...row, client: clientLabels.get(row.clientId) ?? "" }));
@@ -216,7 +210,7 @@ export async function setPurchaseStatus(
  * are marked, so an item kept since the copy isn't swept in. Returns how many it marked.
  */
 export async function markInvoiced(mine: OwnedQueries, clientId: string, purchaseIds: string[], today: string) {
-  const ids = [...new Set(purchaseIds)].slice(0, PAGE_LIMIT);
+  const ids = [...new Set(purchaseIds)];
   let marked = 0;
   // D1 binds at most 100 parameters per statement: mark the ids in chunks.
   for (let start = 0; start < ids.length; start += INVOICE_CHUNK) {
