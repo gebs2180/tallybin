@@ -41,7 +41,7 @@ section 3, "Tallybin", the app's name then).
 - "Today" for "returned on" and "invoiced on" is the device's day, sent with the form and accepted within a day of
   UTC's (`localToday`).
 - Sample data (`app/lib/sample-data.server.ts`): one client with six purchases and two cards, added when an
-  account's address is confirmed (`afterEmailVerification` in `auth-config.server.ts`), never to an account that
+  account's address is confirmed (`onConfirmed` in `auth-config.server.ts`), never to an account that
   has clients. Rows carry `sample = true`; the admin counts leave them out, and "Clear sample data" (dashboard
   action `clear-sample`) removes them, keeping a sample client or card that a real purchase uses.
 - Feedback (`/feedback`, table `feedback`): saved, and emailed to `ADMIN_EMAILS` with the sender's address through
@@ -63,7 +63,8 @@ plan is `docs/tests/2026-12-organizer-ledger-test-plan.md` in `gebs2180/autonomy
   tracked-link channels `direct-note`, `host`, `group`, `intro` and `social`, then `none` and `other`), without
   cookies. No third-party analytics. The column is plain text, so adding a source needs no migration.
 - `/admin` and `/admin/waitlist.csv`: signed in, confirmed address listed in the `ADMIN_EMAILS` secret
-  (`requireAdmin` in every loader and action). The account comes from `npm run admin:create` (Zach).
+  (`requireAdmin` in every loader and action). The account comes from `npm run admin:create` (Zach):
+  sign-up makes none for such an address, and answers as it does for an address that already has an account.
 - `ACCESS_MODE` in `wrangler.jsonc` (every environment) is who may create an account: `"closed"` (sign-up answers
   404, page and API; the default here), `"invite"` (a code made in `/admin`) or `"open"` (anyone). It replaced
   `PUBLIC_SIGNUP`, which `parseConfig` now refuses. Invite codes (`app/lib/invites.server.ts`, table `invite`) are
@@ -218,6 +219,10 @@ uses `ring-ring` (not `ring-ring/50`) so it stays visible.
 - After changing Better Auth options or plugins, regenerate its tables:
   `npx auth@1.7.29 generate --config scripts/auth-schema.config.ts --output app/db/auth-schema.ts --yes`, then
   `npm run db:generate`.
+- The emailed confirmation link works in one step only in the browser that signed up (a signed cookie,
+  `app/lib/email-confirmation.server.ts`). Opened anywhere else, it leads to `/reset-password?confirm=1`: the person
+  chooses a password, which replaces the one typed at sign-up and confirms the address. Any completed password reset
+  confirms the address too. Keep it so: a password typed before the address was confirmed proves nothing.
 - Locally, verification and reset links are printed in the dev server's terminal.
 - The account page (`/account`) exports everything stored about the user as one CSV (`/account/export.csv`:
   account fields, sessions and sign-in methods without tokens or hashes, every table in `USER_OWNED_TABLES`, cells defused) and deletes the
@@ -327,9 +332,9 @@ The app runs as early-access users get it: sign-up by invite, checkout off, the 
 switches are read from the preview environment in `wrangler.jsonc`, so changing one there changes the run.
 `e2e/journeys/checkout-off.spec.ts` fails if checkout is turned on.
 
-Journeys are in `e2e/journeys/`: first-sign-in (invite, email confirmation, the sample client), invite, sign-in,
-ledger (clients, purchases, returned, invoiced, totals), sample, cards, export, delete-account, isolation,
-checkout-off and worst-case. The harness is `e2e/fixtures.ts` and `e2e/harness/`, the same as the template's; `e2e/ledger.ts` seeds
+Journeys are in `e2e/journeys/`: first-sign-in (invite, email confirmation, the sample client),
+confirm-elsewhere (the confirmation link in another browser), invite, sign-in, ledger (clients, purchases, returned,
+invoiced, totals), sample, cards, export, delete-account, isolation, checkout-off and worst-case. The harness is `e2e/fixtures.ts` and `e2e/harness/`, the same as the template's; `e2e/ledger.ts` seeds
 ledger rows.
 
 - **Nothing leaves the computer.** The build uses a test-only Worker entry (`e2e/harness/worker.ts`, through

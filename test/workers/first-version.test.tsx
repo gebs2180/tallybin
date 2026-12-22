@@ -16,7 +16,7 @@ import * as feedbackRoute from "~/routes/feedback";
 import Privacy from "~/routes/privacy";
 import Terms from "~/routes/terms";
 
-import { APP_URL, createAppContext, createSignedInUser, get, post, routeArgs, testEnv } from "./helpers";
+import { APP_URL, cookiesOf, createAppContext, createSignedInUser, get, post, routeArgs, testEnv } from "./helpers";
 
 function args(request: Request) {
   const { context, app } = createAppContext();
@@ -55,14 +55,14 @@ describe("sample data", () => {
     expect(await hasSampleData(ownedBy(app.db, userId))).toBe(false);
 
     const link = new URL(/(http\S+verify-email\S+)/.exec(sent[0]?.text ?? "")?.[1] ?? "");
-    await auth.handler(new Request(`${APP_URL}${link.pathname}${link.search}`));
+    await auth.handler(get(`${link.pathname}${link.search}`, cookiesOf(signUp)));
     await Promise.all(pending);
     const clients = await listClients(ownedBy(app.db, userId));
     expect(clients).toHaveLength(1);
     expect(clients[0]).toMatchObject({ sample: true, purchases: 6, toReturn: 2, owesCents: 8994 + 3198 + 1899 });
 
     // Confirming again adds nothing more.
-    await auth.handler(new Request(`${APP_URL}${link.pathname}${link.search}`));
+    await auth.handler(get(`${link.pathname}${link.search}`, cookiesOf(signUp)));
     expect(await listClients(ownedBy(app.db, userId))).toHaveLength(1);
   });
 

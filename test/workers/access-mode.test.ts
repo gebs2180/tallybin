@@ -10,7 +10,17 @@ import { claimInvite, createInvite, inviteLink, isInviteUsable, revokeInvite } f
 import * as admin from "~/routes/admin";
 import * as signUp from "~/routes/sign-up";
 
-import { APP_URL, createAppContext, createSignedInUser, get, post, routeArgs, testEnv, thrownBy } from "./helpers";
+import {
+  APP_URL,
+  cookiesOf,
+  createAppContext,
+  createSignedInUser,
+  get,
+  post,
+  routeArgs,
+  testEnv,
+  thrownBy,
+} from "./helpers";
 
 const inviteEnv = (overrides: Record<string, unknown> = {}) => testEnv({ ACCESS_MODE: "invite", ...overrides });
 
@@ -315,14 +325,15 @@ describe("welcome email", () => {
   it("goes out once, after the address is confirmed", async () => {
     const { code } = await newInvite();
     const { auth, sent, settle } = authFor(inviteEnv({ SUPPORT_EMAIL: "support@example.test" }));
-    expect((await auth.handler(signUpRequest("welcome@example.test", { inviteCode: code }))).status).toBe(200);
+    const signedUp = await auth.handler(signUpRequest("welcome@example.test", { inviteCode: code }));
+    expect(signedUp.status).toBe(200);
     await settle();
     expect(sent.map((message) => message.subject)).toEqual(["Confirm your email for Test App"]);
     const link = /(http\S+verify-email\S+)/.exec(sent[0]?.text ?? "")?.[1];
     expect(link).toBeDefined();
 
     const verifyUrl = new URL(link ?? "");
-    const verify = () => auth.handler(new Request(`${APP_URL}${verifyUrl.pathname}${verifyUrl.search}`));
+    const verify = () => auth.handler(get(`${verifyUrl.pathname}${verifyUrl.search}`, cookiesOf(signedUp)));
     expect([200, 302]).toContain((await verify()).status);
     await settle();
     expect(sent.map((message) => message.subject)).toEqual(["Confirm your email for Test App", "Welcome to Test App"]);
@@ -339,10 +350,10 @@ describe("welcome email", () => {
 
   it("doesn't offer replies when nobody reads them", async () => {
     const { auth, sent, settle } = authFor(testEnv({ SUPPORT_EMAIL: "" }));
-    await auth.handler(signUpRequest("welcome-noreply@example.test"));
+    const signedUp = await auth.handler(signUpRequest("welcome-noreply@example.test"));
     await settle();
     const verifyUrl = new URL(/(http\S+verify-email\S+)/.exec(sent[0]?.text ?? "")?.[1] ?? "");
-    await auth.handler(new Request(`${APP_URL}${verifyUrl.pathname}${verifyUrl.search}`));
+    await auth.handler(get(`${verifyUrl.pathname}${verifyUrl.search}`, cookiesOf(signedUp)));
     await settle();
     expect(sent[1]?.subject).toBe("Welcome to Test App");
     expect(sent[1]?.text).not.toContain("Reply to this email");
