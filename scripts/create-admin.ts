@@ -33,7 +33,7 @@ export function wranglerTarget(args: readonly string[]): string[] | null {
 }
 
 /** Reads one line from the terminal, optionally without echoing it. */
-function ask(question: string, { hidden = false } = {}): Promise<string> {
+export function ask(question: string, { hidden = false } = {}): Promise<string> {
   let muted = false;
   const output = new Writable({
     write(chunk: Buffer, _encoding, done) {

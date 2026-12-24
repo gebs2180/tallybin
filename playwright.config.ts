@@ -41,6 +41,12 @@ export default defineConfig({
       testMatch: /(first-sign-in|worst-case)\.spec\.ts$/,
       use: { ...desktop, baseURL: appUrl("invite") },
     },
+    // The founding offer's journey again, with the offer on.
+    {
+      name: "founding",
+      testMatch: /founding-offer\.spec\.ts$/,
+      use: { ...mobile, baseURL: appUrl("founding") },
+    },
   ],
   webServer: [
     {

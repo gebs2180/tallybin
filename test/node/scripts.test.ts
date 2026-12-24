@@ -1,10 +1,11 @@
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
 import { PASSWORD_LENGTH, wranglerTarget } from "../../scripts/create-admin.ts";
+import { grantOptions, recordPurchase, type RunWrangler } from "../../scripts/grant-purchase.ts";
 import { buildAdminSql } from "../../scripts/lib/admin-sql.ts";
 import { nextSteps, renameApp, resetDeployTargets, TEMPLATE_SLUG, validateOptions } from "../../scripts/new-app.ts";
 import { buildSeedSql, DEMO_EMAIL, generateDemoPassword } from "../../scripts/seed.ts";
@@ -213,5 +214,89 @@ describe("create-admin", () => {
     expect(buildAdminSql({ email: "o'neil@example.test", passwordHash: "h", now: 1 })).toContain(
       "'o''neil@example.test'",
     );
+  });
+});
+
+describe("purchase:grant", () => {
+  const email = "member@example.test";
+  const paymentId = "pi_testOnly0000";
+  const readBack = (status: string) =>
+    JSON.stringify([
+      {
+        results: [
+          { kind: "purchase", id: paymentId, payment: paymentId, product: "founding-year-2027", status, email },
+        ],
+      },
+    ]);
+
+  /** Stands in for Wrangler: keeps the arguments, and what the SQL file held while it ran. */
+  function fakeWrangler(output: string, status = 0) {
+    const calls: { args: readonly string[]; sql: string | null; file: string | null }[] = [];
+    const run: RunWrangler = (args) => {
+      const file = args.includes("--file") ? (args[args.indexOf("--file") + 1] ?? "") : null;
+      calls.push({ args, file, sql: file === null ? null : readFileSync(file, "utf8") });
+      return { status, stdout: file === null ? output : "" };
+    };
+    return { calls, run };
+  }
+
+  it("only targets a named environment or the local database, with --revoke in either place", () => {
+    expect(grantOptions(["--env", "preview"])).toEqual({ target: ["--remote", "--env", "preview"], revoke: false });
+    expect(grantOptions(["--revoke", "--local"])).toEqual({ target: ["--local"], revoke: true });
+    expect(grantOptions(["--env", "production", "--revoke"])).toEqual({
+      target: ["--remote", "--env", "production"],
+      revoke: true,
+    });
+    for (const args of [
+      [],
+      ["--revoke"],
+      ["--env", "staging"],
+      ["--local", email],
+      ["--revoke", "--revoke", "--local"],
+    ])
+      expect(grantOptions(args)).toBeNull();
+  });
+
+  it("puts what was typed in a temporary file only, and removes it", () => {
+    const { calls, run } = fakeWrangler(readBack("paid"));
+    const outcome = recordPurchase({ target: ["--local"], revoke: false, email, paymentId, run });
+    expect(outcome).toMatchObject({ ok: true, result: "recorded" });
+    expect(calls).toHaveLength(2);
+    expect(calls[0]?.sql).toContain(paymentId);
+    expect(existsSync(calls[0]?.file ?? "")).toBe(false);
+    for (const call of calls) {
+      expect(call.args.join(" ")).not.toContain(email);
+      expect(call.args.join(" ")).not.toContain(paymentId);
+    }
+  });
+
+  it("removes the file when Wrangler fails, and doesn't repeat the typed values", () => {
+    const { calls, run } = fakeWrangler("", 1);
+    let message = "";
+    try {
+      recordPurchase({ target: ["--local"], revoke: true, paymentId, run });
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toMatch(/wrangler/i);
+    expect(message).not.toContain(paymentId);
+    expect(calls).toHaveLength(1);
+    expect(existsSync(calls[0]?.file ?? "")).toBe(false);
+  });
+
+  it("refuses anything but a pi_ payment id before running Wrangler", () => {
+    const { calls, run } = fakeWrangler("");
+    expect(() => recordPurchase({ target: ["--local"], revoke: false, email, paymentId: "cs_test_0000", run })).toThrow(
+      /pi_/,
+    );
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe("FOUNDING_OFFER_URL in wrangler.jsonc", () => {
+  it("is set in all three environments, to nothing or a Stripe payment link", () => {
+    const values = [...readFileSync("wrangler.jsonc", "utf8").matchAll(/^\s*"FOUNDING_OFFER_URL": "(.*)"/gm)];
+    expect(values).toHaveLength(3);
+    for (const [, value] of values) expect(value).toMatch(/^(https:\/\/buy\.stripe\.com\/\S+)?$/);
   });
 });

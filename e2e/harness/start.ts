@@ -4,6 +4,7 @@
  *   node e2e/harness/start.ts fakes         the local stand-ins for Stripe, Resend and Turnstile
  *   node e2e/harness/start.ts app invite    the app server: fresh local D1, migrations, the owner's account, then
  *                                           `wrangler dev` on the build from vite.e2e.config.ts
+ *   node e2e/harness/start.ts app founding  the same, with the founding offer on
  *
  * Every var comes from ./env.ts on the command line: no .dev.vars, no login, no network.
  */
@@ -16,7 +17,17 @@ import { hashPassword } from "better-auth/crypto";
 
 import { buildAdminSql } from "../../scripts/lib/admin-sql.ts";
 
-import { ADMIN, APPS, type AppName, appVars, REPO_ROOT, SEED_INVITE_CODE, STATE_DIR, stateDir } from "./env.ts";
+import {
+  ADMIN,
+  APPS,
+  type AppName,
+  appVars,
+  REPO_ROOT,
+  SEED_INVITE_CODE,
+  STATE_DIR,
+  stateDir,
+  WEEK_OLD,
+} from "./env.ts";
 import { startFakes } from "./fakes.ts";
 
 const WRANGLER = resolve(REPO_ROOT, "node_modules/wrangler/bin/wrangler.js");
@@ -32,16 +43,21 @@ function wrangler(args: string[], log: number): void {
   if (result.status !== 0) throw new Error(`wrangler ${args.slice(0, 3).join(" ")} failed: see .e2e/*.log`);
 }
 
-/** The owner's account and one many-use invite code, so tests can make accounts in invite mode. */
+/** The owner's account, an account eight days old and one many-use invite code, so tests can make accounts. */
 async function seedSql(): Promise<string> {
   const now = Date.now();
   const admin = buildAdminSql({ email: ADMIN.email, passwordHash: await hashPassword(ADMIN.password), now });
+  const weekOld = buildAdminSql({
+    email: WEEK_OLD.email,
+    passwordHash: await hashPassword(WEEK_OLD.password),
+    now: now - 8 * 24 * 60 * 60 * 1000,
+  });
   const codeHash = createHash("sha256").update(SEED_INVITE_CODE).digest("hex");
   const invite =
     `INSERT INTO invite (id, code_hash, label, hint, max_uses, uses, expires_at, created_at) VALUES ` +
     `('e2e-seed-invite', '${codeHash}', 'End-to-end seed', '${SEED_INVITE_CODE.slice(0, 4)}', 100000, 0, ` +
     `${now + 24 * 60 * 60 * 1000}, ${now});`;
-  return `${admin}${invite}\n`;
+  return `${admin}${weekOld}${invite}\n`;
 }
 
 async function startApp(app: AppName): Promise<void> {
@@ -106,6 +122,6 @@ if (piece === "fakes") {
 } else if (piece === "app" && name !== undefined && name in APPS) {
   await startApp(name as AppName);
 } else {
-  console.error("Usage: node e2e/harness/start.ts fakes | app invite");
+  console.error("Usage: node e2e/harness/start.ts fakes | app invite | app founding");
   process.exit(1);
 }

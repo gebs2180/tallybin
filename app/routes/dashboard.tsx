@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { data, Link, redirect, useFetcher, useNavigation } from "react-router";
 
 import { FormAlert } from "~/components/form-alert";
+import { FoundingOffer } from "~/components/founding-offer";
 import { TextField, useLocalToday } from "~/components/ledger";
 import { SampleNotice } from "~/components/sample-notice";
 import { TextLink } from "~/components/text-link";
@@ -13,12 +14,13 @@ import { client, type PurchaseStatus } from "~/db/schema";
 import { getApp } from "~/lib/app-context.server";
 import { requireUser } from "~/lib/auth.server";
 import { formText } from "~/lib/forms";
+import { foundingOfferFor } from "~/lib/founding-offer.server";
 import { ClientInput, fieldErrors, formatCents, LIMITS } from "~/lib/ledger";
 import { listClients, listToReturn, utcToday } from "~/lib/ledger.server";
 import { clearSampleData, hasSampleData } from "~/lib/sample-data.server";
 import { log, serializeError } from "~/lib/log.server";
 import { createCheckoutSession, listPurchases } from "~/lib/payments.server";
-import { EXAMPLE_PRODUCT, findProduct, formatPrice } from "~/lib/products";
+import { EXAMPLE_PRODUCT, findProduct, formatPrice, productName } from "~/lib/products";
 import { site } from "~/lib/site";
 import { createStripe } from "~/lib/stripe.server";
 
@@ -33,11 +35,12 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const { db, config } = getApp(context);
   const mine = ownedBy(db, user.id);
   const today = utcToday();
-  const [clients, toReturn, sample, purchases] = await Promise.all([
+  const [clients, toReturn, sample, purchases, foundingOfferUrl] = await Promise.all([
     listClients(mine),
     listToReturn(mine),
     hasSampleData(mine),
     config.features.checkout ? listPurchases(db, user.id) : Promise.resolve([]),
+    foundingOfferFor(config.foundingOfferUrl, mine, user.createdAt),
   ]);
   return {
     user: { name: user.name, email: user.email },
@@ -48,6 +51,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       // The days, not a count of the late ones: "late" is by the organizer's own day, which only the page knows.
       returnByDays: toReturn.flatMap((row) => row.returnBy ?? []),
     },
+    foundingOfferUrl,
     today,
     purchases,
     product: EXAMPLE_PRODUCT,
@@ -120,8 +124,18 @@ const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeS
 type ClientSummary = Route.ComponentProps["loaderData"]["clients"][number];
 
 export default function Dashboard({ loaderData, actionData }: Route.ComponentProps) {
-  const { clients, sample, toReturn, today, purchases, product, showCheckout, checkoutEnabled, checkoutCancelled } =
-    loaderData;
+  const {
+    clients,
+    sample,
+    toReturn,
+    foundingOfferUrl,
+    today,
+    purchases,
+    product,
+    showCheckout,
+    checkoutEnabled,
+    checkoutCancelled,
+  } = loaderData;
   const navigation = useNavigation();
   const checkoutPending = navigation.state !== "idle" && navigation.formData?.get("intent") === "checkout";
   const checkoutError = actionData?.intent === "checkout" ? actionData.error : null;
@@ -145,6 +159,8 @@ export default function Dashboard({ loaderData, actionData }: Route.ComponentPro
       ) : null}
 
       <ToReturnSummary {...toReturn} serverToday={today} />
+
+      {foundingOfferUrl ? <FoundingOffer url={foundingOfferUrl} /> : null}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <section aria-labelledby="clients-heading" className="flex flex-col gap-3">
@@ -221,7 +237,7 @@ export default function Dashboard({ loaderData, actionData }: Route.ComponentPro
                 {purchases.map((item) => (
                   <li key={item.id} className="flex flex-wrap items-center justify-between gap-2">
                     <span>
-                      {findProduct(item.productId)?.name ?? item.productId}
+                      {productName(item.productId)}
                       {item.amountTotal !== null && item.currency
                         ? ` · ${formatPrice(item.amountTotal, item.currency)}`
                         : null}
