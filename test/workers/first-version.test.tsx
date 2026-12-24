@@ -355,7 +355,46 @@ describe("privacy and terms", () => {
     }
   });
 
-  it("the terms say early access is free", () => {
-    expect(render(Terms, "/terms")).toContain("Early access is free.");
+  /** The page as a reader sees it: no tags, plain apostrophes, single spaces. */
+  const text = (html: string) =>
+    html
+      .replace(/<[^>]+>/g, "")
+      .replaceAll("&#x27;", "'")
+      .replace(/\s+/g, " ");
+
+  it("the privacy page says who handles a payment and what we keep about it", () => {
+    const page = text(render(Privacy, "/privacy"));
+    for (const words of [
+      "Nobody else, apart from Stripe if you pay.",
+      "Sold through Link, a Stripe company, is the merchant of record",
+      "we never see your card number",
+      "If you pay",
+      "We keep a short record of each founding member",
+      "for as long as tax rules require records of sales",
+    ]) {
+      expect(page, words).toContain(words);
+    }
+  });
+
+  it("the terms make the promises Zach approved (2026-12-23)", () => {
+    const html = render(Terms, "/terms");
+    const page = text(html);
+    for (const words of [
+      "for organizing businesses in the United States",
+      "Early access is free until Bowerkeep becomes a paid app. We'll email you at least 30 days before that day.",
+      "you can pay $99, once, plus any sales tax, for 12 months",
+      "If it hasn't started by December 31, 2027, you can have your money back.",
+      "It doesn't renew by itself",
+      "founding members keep the $99 price for as long as they renew each year",
+      "the merchant of record",
+      "LINK.COM* AUTOSHED BOWERKEEP",
+      "within 30 days of paying and we refund the full amount",
+      "up to 60 days after you pay",
+      "we refund the months you didn't get",
+      "Deleting your account doesn't refund a payment by itself",
+    ]) {
+      expect(page, words).toContain(words);
+    }
+    expect(html).toContain('href="https://support.link.com/questions/sold-through-link-refunds"');
   });
 });

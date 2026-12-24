@@ -25,7 +25,7 @@ export default function Privacy() {
       <header className="flex flex-col gap-2">
         <h1 className="text-3xl font-semibold tracking-tight">Privacy</h1>
         <p className="text-muted-foreground">
-          What {site.name} stores, why, and how to get it back or have it deleted. Last changed December 19, 2026.
+          What {site.name} stores, why, and how to get it back or have it deleted. Last changed December 23, 2026.
         </p>
       </header>
 
@@ -67,7 +67,13 @@ export default function Privacy() {
           Cloudflare hosts {site.name} and its database and runs the spam check on the early-access form. Resend sends
           our email (address confirmation, password resets, and your feedback messages to us). When something breaks,
           Sentry may receive the error&apos;s technical details, with addresses, names and what you entered removed.
-          Nobody else.
+          Nobody else, apart from Stripe if you pay.
+        </p>
+        <p>
+          If you buy a founding-member year, you pay on Stripe&apos;s checkout page. Sold through Link, a Stripe
+          company, is the merchant of record and handles your card and billing details under its own privacy terms; we
+          never see your card number. Stripe tells us what we need to match your payment to your account: your name,
+          email address, the amount and the date.
         </p>
       </Section>
 
@@ -92,6 +98,15 @@ export default function Privacy() {
             home page&apos;s privacy note
           </Link>{" "}
           has the details of the form, including its spam check.
+        </p>
+      </Section>
+
+      <Section title="If you pay">
+        <p>
+          We keep a short record of each founding member, outside {site.name}: your email address, the date you paid,
+          Stripe&apos;s reference for the payment, and when your year ends. We use it to honor your year and your price,
+          and to answer questions about your payment. We keep it while your year runs and afterwards for as long as tax
+          rules require records of sales.
         </p>
       </Section>
     </article>
