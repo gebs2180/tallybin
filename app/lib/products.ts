@@ -44,7 +44,26 @@ export const EXAMPLE_PRODUCT: Product = {
   taxCode: TAX_CODES.saasPersonal,
 };
 
+/**
+ * The founding year, sold through a Stripe Payment Link outside the app and recorded by scripts/grant-purchase.ts.
+ * Not in PRODUCTS, so the app's own Checkout refuses to sell it.
+ */
+export const FOUNDING_YEAR: Product = {
+  id: "founding-year-2027",
+  name: "Bowerkeep founding year",
+  description: "12 months of Bowerkeep, starting the day it becomes a paid app.",
+  unitAmount: 9900,
+  currency: "usd",
+  taxCode: TAX_CODES.saasBusiness,
+};
+
+/** What the app's own Checkout sells. */
 export const PRODUCTS: readonly Product[] = [EXAMPLE_PRODUCT];
+
+/** A bought product's name for display, the ones Checkout doesn't sell included. */
+export function productName(id: string): string {
+  return [...PRODUCTS, FOUNDING_YEAR].find((product) => product.id === id)?.name ?? id;
+}
 
 export function findProduct(id: string): Product | undefined {
   return PRODUCTS.find((product) => product.id === id);

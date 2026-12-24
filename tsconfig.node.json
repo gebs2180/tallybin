@@ -13,6 +13,8 @@
     "app/lib/csv.ts",
     // The app's name and its old address, checked in test/node/app-name.test.ts.
     "app/lib/site.ts",
+    // The founding year's id and price, for scripts/grant-purchase.ts.
+    "app/lib/products.ts",
     "workers/old-host.ts"
   ],
   // Loaded only by the Better Auth CLI (it imports app code, which the cloudflare project typechecks).

@@ -8,8 +8,9 @@
     "workers/**/*",
     "test/workers/**/*",
     "test/node/property-seed.ts",
-    // Plain SQL builder, run against a real D1 in test/workers/admin.test.ts.
+    // Plain SQL builders, run against a real D1 in test/workers/admin.test.ts and grant-purchase.test.ts.
     "scripts/lib/admin-sql.ts",
+    "scripts/lib/grant-sql.ts",
     // The end-to-end run's test-only Worker entry and its outbound stub (test/workers/e2e-harness.test.ts).
     "e2e/harness/worker.ts",
     "e2e/harness/outbound.ts",
@@ -25,6 +26,8 @@
     "jsx": "react-jsx",
     "rootDirs": [".", "./.react-router/types"],
     "esModuleInterop": true,
+    // grant-sql.ts imports app/lib/products.ts by its full name, as Node needs.
+    "allowImportingTsExtensions": true,
     "resolveJsonModule": true
   }
 }

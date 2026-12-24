@@ -279,6 +279,26 @@ npm.cmd run admin:create -- --env preview
 
 Then sign in at `https://bowerkeep.autoshed.app/sign-in?redirectTo=%2Fadmin`.
 
+## 7b. The founding-year offer (Zach)
+
+`FOUNDING_OFFER_URL` in `wrangler.jsonc` is the offer's Stripe payment link, and `""` turns the offer off. While it is
+set, the client list shows the offer to accounts that are at least 7 days old, have logged a real purchase and have no
+founding year, until the end of January 31, 2027 (Eastern). `/admin` counts those accounts whether it is on or off.
+
+A payment link's sale never reaches the app, so record each one by hand. The command asks for the account's email and
+the payment's id in Stripe (it starts with `pi_`), and neither is logged or put on a command line:
+
+```powershell
+npm.cmd run purchase:grant -- --env preview
+```
+
+Running it again for the same payment changes nothing. After a refund, this asks for the payment id and marks that
+founding year refunded, for good:
+
+```powershell
+npm.cmd run purchase:grant -- --env preview --revoke
+```
+
 ## 8. Smoke test (anyone)
 
 ```powershell

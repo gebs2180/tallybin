@@ -148,6 +148,7 @@ function Usage({ usage }: { usage: LoaderData["usage"] }) {
     { label: "Active in the last 30 days", value: usage.activeLast30Days },
     { label: "Active days, all accounts", value: usage.totalActiveDays },
     { label: "Logged a real purchase within 14 days", value: usage.realPurchaseWithin14Days },
+    { label: "Accounts that qualify for the founding year", value: usage.qualifyForFoundingYear },
   ];
   return (
     <section className="flex flex-col gap-4" aria-labelledby="usage-heading">
@@ -159,7 +160,8 @@ function Usage({ usage }: { usage: LoaderData["usage"] }) {
           Counts only. An active day is a day (UTC) on which an account loaded a page signed in, your own included.
           Sample data is left out of the rows. &ldquo;Logged a real purchase within 14 days&rdquo; is the pass
           mark&apos;s count: accounts with a purchase that isn&apos;t sample data, logged within 14 days of the
-          account&apos;s creation.
+          account&apos;s creation. An account qualifies for the founding year once it is 7 days old and has a real
+          purchase, unless it already has a founding year.
         </p>
       </div>
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">

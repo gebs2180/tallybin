@@ -171,6 +171,26 @@ describe("parseConfig", () => {
     expect(problemsFor({ ...local, APP_ENV: "staging" })).toEqual([expect.stringContaining("APP_ENV")]);
   });
 
+  it("takes a Stripe payment link, or nothing, as FOUNDING_OFFER_URL", () => {
+    const withUrl = (url: string) => ({ ...local, FOUNDING_OFFER_URL: url });
+    expect(parseConfig(withUrl("https://buy.stripe.com/test_abc")).foundingOfferUrl).toBe(
+      "https://buy.stripe.com/test_abc",
+    );
+    expect(parseConfig(withUrl("")).foundingOfferUrl).toBeUndefined();
+    expect(parseConfig(local).foundingOfferUrl).toBeUndefined();
+    for (const url of [
+      "http://buy.stripe.com/x",
+      "https://example.com/x",
+      "https://buy.stripe.com.example.com/x",
+      "https://buy.stripe.com/",
+      "https://buy.stripe.com/a b",
+    ]) {
+      const problems = problemsFor(withUrl(url));
+      expect(problems).toEqual([expect.stringContaining("FOUNDING_OFFER_URL must")]);
+      expect(problems[0]).not.toContain("example.com");
+    }
+  });
+
   it("loadConfig parses each env object once", () => {
     const env = { ...local };
     expect(loadConfig(env)).toBe(loadConfig(env));

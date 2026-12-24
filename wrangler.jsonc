@@ -36,6 +36,9 @@
     "CHECKOUT_ENABLED": "false",
     // "true" shows a site-wide notice that accounts are free early access (preview only, before a launch).
     "EARLY_ACCESS_BANNER": "false",
+    // The founding-year offer's Stripe payment link (https://buy.stripe.com/...), shown on the dashboard to accounts that
+    // qualify (app/lib/founding-offer.server.ts). "" turns the offer off. Setting it is Zach's call.
+    "FOUNDING_OFFER_URL": "",
     // The Turnstile widget's site key (public, not a secret). Empty only when TURNSTILE_SECRET_KEY is empty too.
     "TURNSTILE_SITE_KEY": "",
     // Reply-To on the app's email and the contact address in the page footer ("" turns both off). Who reads it and
@@ -110,6 +113,9 @@
         "CHECKOUT_ENABLED": "false",
         // "true" shows a site-wide notice that accounts are free early access (preview only, before a launch).
         "EARLY_ACCESS_BANNER": "true",
+        // The founding-year offer's Stripe payment link (https://buy.stripe.com/...), shown on the dashboard to accounts that
+        // qualify (app/lib/founding-offer.server.ts). "" turns the offer off. Setting it is Zach's call.
+        "FOUNDING_OFFER_URL": "",
         // The Turnstile widget's site key (public, not a secret). Empty only when TURNSTILE_SECRET_KEY is empty too.
         "TURNSTILE_SITE_KEY": "0x4AAAAAAGnCBuhhTzSViu2c",
         // Reply-To on the app's email and the contact address in the page footer ("" turns both off).
@@ -161,6 +167,9 @@
         "CHECKOUT_ENABLED": "false",
         // "true" shows a site-wide notice that accounts are free early access (preview only, before a launch).
         "EARLY_ACCESS_BANNER": "false",
+        // The founding-year offer's Stripe payment link (https://buy.stripe.com/...), shown on the dashboard to accounts that
+        // qualify (app/lib/founding-offer.server.ts). "" turns the offer off. Setting it is Zach's call.
+        "FOUNDING_OFFER_URL": "",
         // The Turnstile widget's site key (public, not a secret). Empty only when TURNSTILE_SECRET_KEY is empty too.
         "TURNSTILE_SITE_KEY": "",
         // Reply-To on the app's email and the contact address in the page footer ("" turns both off).

@@ -57,6 +57,8 @@ export interface AppConfig {
    * app is tried out on preview, before any launch.
    */
   earlyAccessBanner: boolean;
+  /** The Stripe payment link of the founding-year offer. Undefined: the offer is off, for everyone. */
+  foundingOfferUrl: string | undefined;
   /** Sends today (UTC) at which the alert addresses get one warning email a day (EMAIL_DAILY_ALERT_AT). */
   emailDailyAlertAt: number;
 }
@@ -105,6 +107,7 @@ const envSchema = z.object({
   TURNSTILE_SITE_KEY: optionalString,
   TURNSTILE_SECRET_KEY: optionalString,
   SUPPORT_EMAIL: optionalString,
+  FOUNDING_OFFER_URL: optionalString,
   MAINTENANCE_BANNER: optionalString,
   EMAIL_DAILY_ALERT_AT: z
     .string()
@@ -243,6 +246,12 @@ export function parseConfig(env: Record<string, unknown>): AppConfig {
     problems.push("SUPPORT_EMAIL must be one email address, e.g. support@example.com");
   }
 
+  if (vars.FOUNDING_OFFER_URL && !/^https:\/\/buy\.stripe\.com\/\S+$/.test(vars.FOUNDING_OFFER_URL)) {
+    problems.push(
+      "FOUNDING_OFFER_URL must be a payment link starting with https://buy.stripe.com/, or empty (no offer)",
+    );
+  }
+
   if (problems.length > 0) throw new ConfigError(problems);
 
   return {
@@ -258,6 +267,7 @@ export function parseConfig(env: Record<string, unknown>): AppConfig {
     // The same people: whoever runs /admin gets the alerts.
     alertEmails: owner.adminEmails,
     supportEmail: vars.SUPPORT_EMAIL?.toLowerCase(),
+    foundingOfferUrl: vars.FOUNDING_OFFER_URL,
     earlyAccessBanner: vars.EARLY_ACCESS_BANNER === "true",
     // Cut, never refused: a banner set during an incident must not take every page down with a config error.
     maintenanceBanner:

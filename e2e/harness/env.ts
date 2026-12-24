@@ -16,12 +16,14 @@ export const FAKES_PORT = 5189;
 export const FAKES_ORIGIN = `http://127.0.0.1:${FAKES_PORT}`;
 
 /**
- * One app server, run as early-access users get it: by invite, checkout off, the early-access banner on. Those
+ * App servers, run as early-access users get them: by invite, checkout off, the early-access banner on. Those
  * switches are read from the preview environment in wrangler.jsonc (previewSwitches, below), so a change to one
- * there reaches the journeys. Not 5173, so a dev server can stay up during a run.
+ * there reaches the journeys. `founding` is the same with the founding offer on, for its one journey. Not 5173, so
+ * a dev server can stay up during a run.
  */
 export const APPS = {
   invite: { port: 5182 },
+  founding: { port: 5183 },
 } as const satisfies Record<string, { port: number }>;
 export type AppName = keyof typeof APPS;
 
@@ -36,6 +38,15 @@ export function appUrl(app: AppName): string {
 
 /** The owner's account, made in the local database before the server starts (ADMIN_EMAILS names it). */
 export const ADMIN = { email: "owner@e2e.test", password: "e2e-owner-local-password", name: "Admin" } as const;
+
+/** The founding offer's payment link in the `founding` app. Nothing opens it: outside addresses are blocked. */
+export const FOUNDING_OFFER_URL = "https://buy.stripe.com/test_e2eFoundingYear";
+
+/**
+ * An account made eight days before the run, in both databases: old enough for the founding offer, which an account
+ * made during a run never is. No client, no sample data.
+ */
+export const WEEK_OLD = { email: "week-old@e2e.test", password: "e2e-week-old-local-password" } as const;
 
 /**
  * An invite code written to the local database before the server starts, so tests that only need an account in
@@ -87,5 +98,6 @@ export function appVars(app: AppName): Record<string, string> {
     // Read only by the test-only Worker entry (e2e/harness/worker.ts): where outbound calls are answered.
     E2E_FAKE_ORIGIN: FAKES_ORIGIN,
     ...previewSwitches(),
+    FOUNDING_OFFER_URL: app === "founding" ? FOUNDING_OFFER_URL : "",
   };
 }
