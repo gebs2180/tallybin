@@ -221,7 +221,9 @@ function PurchaseRow({ row, today, serverToday }: { row: Purchase; today: string
   const details = [
     row.store,
     row.card,
-    status === "to_return" && row.returnBy ? `return by ${formatDay(row.returnBy, today)}` : null,
+    (status === "to_return" || status === "undecided") && row.returnBy
+      ? `return by ${formatDay(row.returnBy, today)}`
+      : null,
     status === "returned" && row.returnedOn ? `returned ${formatDay(row.returnedOn, today)}` : null,
     row.invoicedOn ? `invoiced ${formatDay(row.invoicedOn, today)}` : null,
   ].filter(Boolean);

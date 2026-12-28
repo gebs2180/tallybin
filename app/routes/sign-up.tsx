@@ -177,8 +177,8 @@ function CheckYourEmail({ email, redirectTo }: { email: string; redirectTo: stri
     <AuthLayout title="Check your email" description="One more step to finish creating your account.">
       <div className="flex flex-col gap-4">
         <p>
-          We sent a confirmation link to <strong className="font-semibold">{email}</strong>. Open it to confirm your
-          address and sign in. The link expires in 1 hour.
+          We sent a confirmation link to <strong className="font-semibold">{email}</strong>. Open it on this phone, in
+          this same browser, to confirm your address and sign in. The link expires in 1 hour.
         </p>
         {resend.status === "sent" ? (
           <FormAlert tone="success" title="Sent again">

@@ -5,7 +5,7 @@ import { Form, useNavigation } from "react-router";
 import { FormAlert } from "~/components/form-alert";
 import { TextField, useLocalToday } from "~/components/ledger";
 import { Button } from "~/components/ui/button";
-import { Field, FieldError, FieldLabel } from "~/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldLabel } from "~/components/ui/field";
 import type { ClientPurchaseStatus } from "~/db/schema";
 import { CARD_LABEL_HINT, LIMITS, STATUS_LABEL, STATUS_OPTIONS } from "~/lib/ledger";
 
@@ -24,7 +24,7 @@ export interface PurchaseFormResult {
   ok: boolean;
   message: string | null;
   errors: Record<string, string>;
-  /** Set when "Save and log another" saved: the form clears the item and cost and keeps the rest. */
+  /** Set when "Save and log another" saved: the form starts over but keeps the store, card and day. */
   savedAnother?: number;
 }
 
@@ -71,19 +71,29 @@ export function PurchaseForm({
   const [status, setStatus] = useState<ClientPurchaseStatus>(initial.status);
   const itemRef = useRef<HTMLInputElement>(null);
   const costRef = useRef<HTMLInputElement>(null);
+  const returnByRef = useRef<HTMLInputElement>(null);
 
   // A new purchase defaults to the organizer's own today, not the server's.
   useEffect(() => {
     if (mode === "new" && !boughtOnTouched.current) setBoughtOn(localToday);
   }, [mode, localToday]);
 
-  // After "Save and log another": clear what changes between items, keep the store, card and day.
+  // After "Save and log another": clear what changes between items, keep the store, card and day. A status or return-by
+  // day left over from the last item would be saved on the next one unnoticed. The status is state, so it is reset while
+  // rendering; the other fields are the browser's, so an effect clears them.
+  const savedAnother = result?.savedAnother;
+  const [lastSavedAnother, setLastSavedAnother] = useState(savedAnother);
+  if (savedAnother !== lastSavedAnother) {
+    setLastSavedAnother(savedAnother);
+    if (savedAnother) setStatus("undecided");
+  }
   useEffect(() => {
-    if (!result?.savedAnother) return;
+    if (!savedAnother) return;
     if (itemRef.current) itemRef.current.value = "";
     if (costRef.current) costRef.current.value = "";
+    if (returnByRef.current) returnByRef.current.value = "";
     itemRef.current?.focus();
-  }, [result?.savedAnother]);
+  }, [savedAnother]);
 
   return (
     <Form method="post" className="flex flex-col gap-5" noValidate onSubmit={stopOnHalfTypedDay}>
@@ -184,6 +194,7 @@ export function PurchaseForm({
             name="status"
             value={status}
             onChange={(event) => setStatus(event.currentTarget.value as ClientPurchaseStatus)}
+            aria-describedby="purchase-status-hint"
             className={selectClass}
           >
             {STATUS_OPTIONS.map((option) => (
@@ -192,9 +203,13 @@ export function PurchaseForm({
               </option>
             ))}
           </select>
+          <FieldDescription id="purchase-status-hint">
+            Some of it going back? Log two: what stays, then what goes back.
+          </FieldDescription>
           {errors.status ? <FieldError>{errors.status}</FieldError> : null}
         </Field>
         <TextField
+          ref={returnByRef}
           id="purchase-return-by"
           name="returnBy"
           label="Return by (optional)"
