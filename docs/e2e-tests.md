@@ -19,7 +19,8 @@ switches are read from the preview environment in `wrangler.jsonc`, so changing 
 `e2e/journeys/checkout-off.spec.ts` fails if checkout is turned on.
 
 Journeys are in `e2e/journeys/`: first-sign-in (invite, email confirmation, the sample client),
-confirm-elsewhere (the confirmation link in another browser), invite, sign-in, ledger (clients, purchases, returned,
+confirm-elsewhere (the confirmation link in another browser), invite, sign-in, first-use (what a
+first-time organizer is told, and what the purchase form resets), ledger (clients, purchases, returned,
 invoiced, totals), sample, cards, export, delete-account, isolation, checkout-off and worst-case. The harness is `e2e/fixtures.ts` and `e2e/harness/`, the same as the template's; `e2e/ledger.ts` seeds
 ledger rows.
 
