@@ -10,20 +10,23 @@ this app's clone. Every one changes the live Worker or an account: Zach runs the
 | -------------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------ |
 | `error.unhandled` log line | Every 5xx and unhandled exception, with a request ID                                            | Nothing (Workers Logs, 7 days)                  | `app/lib/observability.server.ts`                |
 | Sentry                     | The same errors, grouped, with an email per new issue                                           | `SENTRY_DSN` secret, a Sentry project           | `app/lib/sentry.server.ts`                       |
-| Failure alert email        | A server error on a route, a failed email send, a failed cron run                               | `ADMIN_EMAILS`, Resend working                  | `app/lib/alerts.server.ts`                       |
+| Failure alert email        | A server error on a route, a failed email send, a failed cron run                               | `ADMIN_EMAILS`, the mail Worker working         | `app/lib/alerts.server.ts`                       |
 | Email quota warning        | This app passing `EMAIL_DAILY_ALERT_AT` sends since midnight UTC                                | `ADMIN_EMAILS`                                  | `app/lib/alerts.server.ts`                       |
 | Daily summary, 08:00 UTC   | Failures, emails sent, new accounts and joins; **its absence** means the Worker or cron stopped | `ADMIN_EMAILS`, the cron in `wrangler.jsonc`    | `app/lib/jobs.server.ts`, `workers/scheduled.ts` |
 | Outside health check       | A Worker that can't start, a missing migration, deploy drift                                    | Nothing (GitHub Actions in `gebs2180/autonomy`) | `autonomy`, not this repo                        |
 | Migration guard (CI)       | A migration that would break `wrangler rollback`                                                | Nothing                                         | `scripts/check-migrations.ts`                    |
 
-The alert emails ride on Resend: they can't report Resend being down or out of quota, or a Worker that can't start.
-Sentry and the outside check cover those. Alerts carry where it failed (a route like `POST /sign-up`), the error's
-class and the time: never an address or an error message.
+The alert emails go out through the shared mail Worker too, so they can't report it being down, over a limit or left
+with a refused Resend key. So every failed user email also goes to Sentry, if `SENTRY_DSN` is set. The outside check
+fails when Resend refuses the mail Worker's key or this Worker doesn't start, but not when a limit is reached or the
+mail Worker is down: without a DSN, those show only in Workers Logs (`auth.email.failed`), in `ops_failure`, and in the
+next daily summary that gets through. Alerts carry where it failed (a route like `POST /sign-up`), the
+error's class and the time: never an address or an error message.
 
 ## Sentry
 
 Off until the Worker has a `SENTRY_DSN` secret: without one, the SDK is never started and nothing is sent. With one,
-every 5xx and unhandled exception is sent with the request's method and path only. The SDK collects no headers,
+every 5xx, unhandled exception and failed user email is sent with the request's method and path only. The SDK collects no headers,
 cookies, query strings, bodies, user fields, local variables or source lines, sends no breadcrumbs or tracing, and
 every string is scrubbed of email addresses, keys and tokens before it leaves (tested in `test/workers/sentry.test.ts`).
 Sentry is then a processor of error data: name it on the privacy page.
@@ -74,19 +77,22 @@ that carries it. `""` turns both off. Changing it is a PR and a deploy.
 
 ## Email counter
 
-Each send that Resend accepts adds one to `email_send_count` for the UTC day, alerts included. When the count reaches
-`EMAIL_DAILY_ALERT_AT` (`wrangler.jsonc` `vars`, default 80) the alert addresses get one warning that day. Resend's
-free plan allows 100 a day for the **whole account**, shared by every app and project on it, and a refused send isn't
-retried: this count is only this app's share. A failed send is reported as an `email` failure (HTTP 429 means the
-quota is used up). Resend has no usage alert of its own on the free plan; a paid plan, or Resend's usage page checked
-by hand, is the rest of the picture and is Zach's call.
+Each email that goes out adds one to `email_send_count` for the UTC day, alerts included. When the count reaches
+`EMAIL_DAILY_ALERT_AT` (`wrangler.jsonc` `vars`, default 40) the alert addresses get one warning that day. Keep it
+below 50: the shared mail Worker sends at most 50 a day for one app and 90 for all apps, and refuses the rest, warnings
+included. It counts an app's preview and production as one, so with both live this count, one environment's own, runs
+lower than the mail Worker's.
+
+A refused send isn't retried. It is reported as an `email` failure with the mail Worker's reason, each at most once an
+hour: `HTTP 429 app_limit` and `HTTP 429 total_limit` are the two limits, `HTTP 503 unreachable` means the mail Worker
+didn't answer. [runbook.md](runbook.md#3-email-not-arriving) lists the rest.
 
 ## Alerts and the daily summary
 
 Both go to `ADMIN_EMAILS` (a secret), the same addresses that may open `/admin`. With it empty, alerts are only
-logged. A failure is emailed at most once an hour per source and
-route, and at most 10 failure emails go out an hour in all; every failure is recorded in `ops_failure` (kept 7 days)
-and counted in the next summary.
+logged. A failure is emailed at most once an hour per source and route, and at most 10 failures an hour are emailed in
+all. At most 15 failure emails go out per UTC day, counting each address in `ADMIN_EMAILS`, so alerts can't use up the
+app's 50 emails a day. Every failure is recorded in `ops_failure` (kept 7 days) and counted in the next summary.
 
 The summary runs on the Cron Trigger `0 8 * * *` in every environment. Cron Triggers are limited per account (5 on
 Workers Free), each environment's schedules counted separately: check the count before adding one. Locally, with

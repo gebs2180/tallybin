@@ -10,7 +10,7 @@ const NEW = "https://bowerkeep.autoshed.app";
 const PREVIEW = {
   APP_ENV: "preview",
   APP_URL: NEW,
-  RESEND_API_KEY: "fake",
+  MAIL: { send: () => Promise.resolve({ ok: true as const, id: undefined }) },
   TURNSTILE_SITE_KEY: "fake",
   TURNSTILE_SECRET_KEY: "fake",
 };

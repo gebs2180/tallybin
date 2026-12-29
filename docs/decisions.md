@@ -63,6 +63,11 @@ Each with who made it and when. New decisions go here; one that sets a rule also
   `/code-review`, from Anthropic's post "Rethinking Claude Code best practices" (2026-12-16). (Zach, 2026-12-17) Beyond
   the autonomy repo's set, the rules also deny `wrangler d1 export --remote` (it copies customers' data to disk) and
   `stripe trigger` (its events reach every app on the Stripe account). (Session, 2026-12-17)
+- Email goes through the lab's one mail Worker, `autoshed-mail` (`gebs2180/autonomy`), over a service binding, and no
+  longer through a Resend key of the app's own: the lab watches that one key. Deployed, the binding is required and
+  `EMAIL_FROM` must be at exactly `autoshed.app`. (Zach, 2026-12-21; for this app, Zach, 2026-12-28) The mail Worker
+  counts and logs this app as `tallybin`, the name of its package, repository and Workers. A failed user email also goes
+  to Sentry, because an alert about broken mail can't be mailed. (Session, 2026-12-28)
 
 ## Background on two rules
 

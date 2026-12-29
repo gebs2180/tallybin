@@ -3,6 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ErrorEvent } from "@sentry/cloudflare";
 
+import { createDb } from "~/db/client.server";
+import { withEmailMonitoring } from "~/lib/alerts.server";
+import { EmailSendError } from "~/lib/email.server";
 import { reportError } from "~/lib/observability.server";
 import { scrubEvent, scrubText, sentryOptions, withOptionalSentry, type WorkerHandlers } from "~/lib/sentry.server";
 
@@ -75,6 +78,46 @@ describe("Sentry with a DSN", () => {
     });
     expect(options?.tracesSampleRate).toBeUndefined();
     expect(options?.beforeBreadcrumb?.({ message: "x" })).toBeNull();
+  });
+
+  it("sends a failed email, without the recipient, though it fails after the response", async () => {
+    quietConsole();
+    const sent: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      sent.push(await new Request(input, init).text());
+      return new Response("{}", { status: 200 });
+    });
+    const env = testEnv({ SENTRY_DSN: FAKE_DSN });
+    const worker = withOptionalSentry(
+      handlers((_request, _env, ctx) => {
+        // Alerts can't be emailed at the daily limit either: Sentry is what tells someone.
+        const refuse = () => Promise.reject(new EmailSendError("The mail Worker didn't send it", 429, "app_limit"));
+        const mailer = withEmailMonitoring({
+          db: createDb(env.DB),
+          mailer: { send: refuse },
+          config: {
+            alertEmails: ["ops@example.test"],
+            appEnv: "preview",
+            appUrl: "https://app.example.test",
+            emailDailyAlertAt: 40,
+          },
+        });
+        const send = mailer.send({ to: "invitee@example.test", subject: "Confirm", text: "t", html: "h" });
+        ctx.waitUntil(send.catch(() => undefined));
+        return Promise.resolve(new Response("ok"));
+      }),
+    );
+    const ctx = createExecutionContext();
+
+    const request = new Request(`${APP_URL}/api/auth/sign-up/email`, { method: "POST" });
+    await (await worker.fetch(request, env, ctx)).text();
+    await waitOnExecutionContext(ctx);
+
+    const events = sent.filter((body) => body.includes("EmailSendError"));
+    expect(events).toHaveLength(1);
+    expect(events[0]).toContain("The mail Worker didn't send it");
+    expect(events[0]).toContain('"phase":"email"');
+    expect(events[0]).not.toContain("invitee@example.test");
   });
 
   it("sends an unhandled error, scrubbed, through the Worker's own fetch", async () => {

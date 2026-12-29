@@ -1,6 +1,6 @@
 /**
  * What the end-to-end run is made of: the app servers (one per sign-up mode), the local fakes that stand in for
- * Stripe, Resend and Turnstile, and the made-up values they share. Nothing here is a real key or a real account:
+ * Stripe, Turnstile and the mail Worker, and the made-up values they share. Nothing here is a real key or a real account:
  * every value exists only in the throwaway local database under .e2e/.
  */
 import { join, resolve } from "node:path";
@@ -11,7 +11,7 @@ export const REPO_ROOT = resolve(import.meta.dirname, "../..");
 /** Throwaway state: one local D1 per app server. Deleted and rebuilt at the start of every run. */
 export const STATE_DIR = resolve(REPO_ROOT, ".e2e");
 
-/** The local server that answers the Worker's calls to Stripe, Resend and Turnstile (e2e/harness/fakes.ts). */
+/** The local server that answers the Worker's calls to Stripe, Turnstile and mail (e2e/harness/fakes.ts). */
 export const FAKES_PORT = 5189;
 export const FAKES_ORIGIN = `http://127.0.0.1:${FAKES_PORT}`;
 
@@ -90,8 +90,6 @@ export function appVars(app: AppName): Record<string, string> {
     BETTER_AUTH_SECRET: "e2e-only-better-auth-secret-not-used-anywhere-else",
     STRIPE_SECRET_KEY: STRIPE.secretKey,
     STRIPE_WEBHOOK_SECRET: STRIPE.webhookSecret,
-    // Set, so the app sends through its real Resend code path; the outbound stub delivers it to the local fake.
-    RESEND_API_KEY: "re_e2eOnlyNotARealKey",
     ADMIN_EMAILS: ADMIN.email,
     TURNSTILE_SITE_KEY: TURNSTILE.siteKey,
     TURNSTILE_SECRET_KEY: TURNSTILE.secretKey,

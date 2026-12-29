@@ -25,7 +25,7 @@ invoiced, totals), sample, cards, export, delete-account, isolation, checkout-of
 ledger rows.
 
 - **Nothing leaves the computer.** The build uses a test-only Worker entry (`e2e/harness/worker.ts`, through
-  `vite.e2e.config.ts`) that sends the Worker's calls to Stripe, Resend and Turnstile to a local stand-in
+  `vite.e2e.config.ts`) that sends the Worker's calls to Stripe, Turnstile and mail to a local stand-in
   (`e2e/harness/fakes.ts`) and refuses every other host. It works only when `APP_ENV` is `local` and the stand-in is on
   this computer; `test/workers/e2e-harness.test.ts` and `test/node/e2e-harness.test.ts` hold that, and that no deploy
   can include it. In the browser, Playwright answers the Turnstile script and fails the test if a page tries any
