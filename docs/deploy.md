@@ -8,7 +8,7 @@ The app was called Tallybin until 2026-12-21. Its repository, folder, Workers (`
 that name, because changing them means moving data, secrets or access, so the commands below use it. The preview also
 serves the old address, `tallybin.autoshed.app`, which only redirects to the new one.
 
-Steps marked **Zach** change Cloudflare, Stripe or Resend. Only Zach runs them, in his own shell. Secrets never go
+Steps marked **Zach** change Cloudflare or Stripe. Only Zach runs them, in his own shell. Secrets never go
 into a chat, a file in the repository or a commit: each one is typed or piped straight into `wrangler secret put`.
 The other steps only read.
 
@@ -93,14 +93,14 @@ bookmark above.
 ## Landing page phase: the short path
 
 While the app is a landing page and waitlist, checkout is off and sign-up is closed (`ACCESS_MODE` `"closed"` in
-`wrangler.jsonc`), so Stripe and Resend aren't needed: skip steps 4 and 5 and use the stand-ins under "Without
-Stripe or Resend" in step 6. Do steps 1 to 3, then 3a, 6 (including its two extra secrets), 7, 7a and 8. A first
+`wrangler.jsonc`), so Stripe isn't needed: skip step 4 and use the stand-ins under "Without Stripe" in
+step 6. Do steps 1 to 3, then 3a, 5, 6 (including its two extra secrets), 7, 7a and 8. A first
 version that people are invited into sets `ACCESS_MODE` to `"invite"` instead: make each invite link in `/admin`
 after step 7a.
 Early access (free, invite-only accounts on preview, not a launch) uses `ACCESS_MODE` `"invite"` with
 `EARLY_ACCESS_BANNER` `"true"` in `env.preview.vars` only, so every page says so: Bowerkeep's preview does this.
-Invitees must confirm their address, so invite mode needs a real `RESEND_API_KEY` and step 5's verified domain, not
-the stand-in from step 6: a sign-up whose email fails has still used its invite.
+Invitees must confirm their address, so check that email arrives (step 8) before sending invites: a sign-up whose
+email fails has still used its invite.
 
 ## 3a. Turnstile widget (Zach)
 
@@ -129,7 +129,7 @@ When it's created, open the destination and reveal its **Signing secret** (`whse
 `STRIPE_WEBHOOK_SECRET` in step 6, nowhere else. For a deployed environment the webhook secret always comes from
 this dashboard endpoint, never from `stripe listen` (its secret only works for local forwarding).
 
-An app that doesn't take payments yet can skip this step: see "Without Stripe or Resend" in step 6.
+An app that doesn't take payments yet can skip this step: see "Without Stripe" in step 6.
 
 Every endpoint on the account receives every Checkout event, local `stripe listen` sessions included. The app
 ignores sessions whose `metadata.appUrl` isn't its own `APP_URL`, so one test account can serve all apps and
@@ -148,31 +148,32 @@ are expected to fail while it's off, though this hasn't been tried yet, so the f
 eligibility and its refund settings (eligible refund requests are approved automatically by default; each one
 reaches the app as `charge.refunded` and revokes access).
 
-## 5. Resend: sending domain and key (Zach)
+## 5. Email: the shared mail Worker (nothing to set up)
 
-A deployed environment **can't run without Resend**. `parseConfig` refuses to start when `APP_ENV` is `preview`
-or `production` and `RESEND_API_KEY` is empty, and the Worker then answers 500 on every page, `/healthz`
-included. A placeholder key would get past that check, but sign-up would still fail: email verification is
-required, so nobody could confirm an account.
+The app sends through `autoshed-mail`, the lab's one mail Worker (`gebs2180/autonomy`, `workers/autoshed-mail`). It
+holds the only Resend key, so an app has none of its own. The `MAIL` binding in `wrangler.jsonc` connects the two, and
+its `props.app` (`tallybin`, the name in `package.json`) tells the mail Worker which app is sending.
 
-`autoshed.app` is shared by every lab app and was verified once (Zach, 2026-12-04). While Resend shows it as
-**Verified**, go straight to item 4: each app gets its own sending key.
+- **It must exist first.** Cloudflare refuses to deploy an app whose binding names a Worker that isn't in the account.
+  `autoshed-mail` is deployed once for the whole lab, from its own README. To check (read-only; it lists the mail
+  Worker's deployments, or says the Worker doesn't exist):
 
-1. In Resend, go to **Domains > Add domain**, enter `autoshed.app` and pick a region. Resend lists the DNS records
-   to add: a DKIM `TXT` at `resend._domainkey`, and an `MX` and an SPF `TXT` at `send` (the bounce subdomain).
-   Some setups also add a DMARC `TXT` at `_dmarc`.
-2. Add them in the Cloudflare dashboard (lab account > `autoshed.app` > **DNS > Records**), or let Resend's
-   **Auto configure** (Cloudflare Domain Connect) add them. `TXT` and `MX` records are DNS-only (no proxy). They
-   don't clash with the wildcard `*` AAAA record.
-3. Back in Resend, click **Verify DNS records** and wait until the domain shows **Verified**.
-4. **API Keys > Create API key**: permission **Sending access**, domain `autoshed.app`. Resend shows the key
-   (`re_...`) once. It goes into `RESEND_API_KEY` in step 6, nowhere else.
+  ```powershell
+  npx.cmd wrangler deployments list --name autoshed-mail
+  ```
 
-The preview sends as `Bowerkeep <noreply@autoshed.app>` (`EMAIL_FROM` in `wrangler.jsonc`).
+- **The sender** (`EMAIL_FROM`) must be at exactly `autoshed.app`. The preview sends as
+  `Bowerkeep <noreply@autoshed.app>`.
+- **The domain** was verified in Resend once, for every lab app (Zach, 2026-12-04). Its DNS records in the
+  `autoshed.app` zone must stay: a DKIM `TXT` at `resend._domainkey`, and an `MX` and an SPF `TXT` at `send`.
+- **Limits, per UTC day:** 50 emails for one app, its preview and production together, and 90 for all apps. Past
+  either, a send fails and isn't retried ([monitoring](ops/monitoring.md#email-counter)).
 
-If verification is slow: until the domain is verified, Resend only sends from `onboarding@resend.dev`, and only to
-the Resend account owner's own address. You can still deploy and run the smoke test. Sign-up emails will fail
-until the domain is verified.
+Without the binding, `parseConfig` refuses to start when `APP_ENV` is `preview` or `production`: the Worker answers
+500 on every page, `/healthz` included, and the smoke test fails.
+
+Until 2026-12-28 the preview had its own `RESEND_API_KEY`. The code no longer reads it. A rollback to a version from
+before the move needs it, so Zach deletes it only once live email is checked.
 
 ## 6. Set the preview secrets (Zach)
 
@@ -197,12 +198,6 @@ The webhook signing secret from step 4 (`whsec_...`):
 npx.cmd wrangler secret put STRIPE_WEBHOOK_SECRET --config wrangler.jsonc --env preview
 ```
 
-The Resend sending key from step 5 (`re_...`):
-
-```powershell
-npx.cmd wrangler secret put RESEND_API_KEY --config wrangler.jsonc --env preview
-```
-
 The Turnstile secret key from step 3a:
 
 ```powershell
@@ -216,17 +211,16 @@ public repository:
 npx.cmd wrangler secret put ADMIN_EMAILS --config wrangler.jsonc --env preview
 ```
 
-Check that all six are set (this prints names only, read-only):
+Check that all five are set (this prints names only, read-only):
 
 ```powershell
 npx.cmd wrangler secret list --config wrangler.jsonc --env preview
 ```
 
-### Without Stripe or Resend
+### Without Stripe
 
-The Worker refuses to start unless all four secrets are set and look right. For a throwaway copy, or an app that
-doesn't take payments or send email yet, these stand-ins pass the check without any real key. Checkout then fails,
-and so does sign-up if the Resend key is a stand-in. Skip the commands for the services you did set up.
+The Worker refuses to start unless the Stripe secrets are set and look right. For a throwaway copy, or an app that
+doesn't take payments yet, these stand-ins pass the check without any real key. Checkout then fails.
 
 ```powershell
 node -e "process.stdout.write(['sk', 'test', 'NotARealKey'].join('_'))" | npx.cmd wrangler secret put STRIPE_SECRET_KEY --config wrangler.jsonc --env preview
@@ -236,10 +230,6 @@ The webhook stand-in is random, so nobody can sign a fake event:
 
 ```powershell
 node -e "process.stdout.write('whsec_' + require('node:crypto').randomBytes(24).toString('hex'))" | npx.cmd wrangler secret put STRIPE_WEBHOOK_SECRET --config wrangler.jsonc --env preview
-```
-
-```powershell
-node -e "process.stdout.write(['re', 'NotARealKey'].join('_'))" | npx.cmd wrangler secret put RESEND_API_KEY --config wrangler.jsonc --env preview
 ```
 
 ## 7. Deploy (Zach)
@@ -333,7 +323,7 @@ The checkout checks come back with the MVP, when `CHECKOUT_ENABLED` is `"true"`.
 - **`privacy@autoshed.app` must receive mail**, because the privacy note sends deletion requests there. For example:
   Cloudflare dashboard > `autoshed.app` > **Email > Email Routing**, with a rule that forwards `privacy@` to you.
   Send it a test message. Check that Resend's records for sending still show **Verified** afterwards.
-- Production: its database, `APP_URL`, `EMAIL_FROM`, `routes`, its own Turnstile widget (or the same widget with the
+- Production: its database, `APP_URL`, `routes`, its own Turnstile widget (or the same widget with the
   production hostname added) and every secret, then the migrations, the deploy and `admin:create -- --env production`.
 - The demand test runs no ads (Zach, 2026-12-07). Links sent to organizers who reply use `?utm_source=direct-note`.
   Anything else counts as `other`, or `none` without a source.
@@ -612,8 +602,8 @@ environment is removed the same way, with `--env production` and the `-productio
 
 4. **Outside Cloudflare's Workers and D1 (Zach).** In the Cloudflare dashboard, check that
    `autoshed.app > DNS > Records` has no record left for `bowerkeep.autoshed.app` or `tallybin.autoshed.app`. Leave the
-   wildcard `*` record and the domain's mail records. In Stripe, delete this app's webhook destination (step 4). In Resend, delete its API
-   key (step 5); the `autoshed.app` domain stays. Archive the GitHub repository if the app is gone for good.
+   wildcard `*` record and the domain's mail records. In Stripe, delete this app's webhook destination (step 4). Email needs no cleanup:
+   the app has no key of its own. Archive the GitHub repository if the app is gone for good.
 
 5. **Check (anyone, read-only).** The host falls back to the wildcard record, which has no server behind it, so this
    prints `522`:

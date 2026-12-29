@@ -13,7 +13,7 @@ The rules that always apply are in [AGENTS.md](../AGENTS.md). If this file contr
 | Data     | D1 through Drizzle ORM; migrations by drizzle-kit, applied by `wrangler d1 migrations apply`      |
 | Auth     | Better Auth: email + password, email verification, password reset; sessions and rate limits in D1 |
 | Payments | Stripe Checkout (test mode), webhook at `/api/stripe/webhook`                                     |
-| Email    | Resend HTTP API; logged to the terminal locally when `RESEND_API_KEY` is empty                    |
+| Email    | The lab's shared mail Worker (`MAIL` service binding); logged to the terminal locally             |
 | Tests    | Vitest 5: `workers` project in workerd (`@cloudflare/vitest-plugin`), `node` project for scripts  |
 
 React Router: this is v8 (what Cloudflare's template installs today); v7 docs mostly apply. Read

@@ -17,10 +17,10 @@ The rules that always apply are in [AGENTS.md](../AGENTS.md). If this file contr
    the Stripe webhook endpoint (`<APP_URL>/api/stripe/webhook`, events `checkout.session.completed`,
    `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`,
    `checkout.session.expired`, `charge.refunded`, `charge.dispute.closed`), Managed Payments on in test mode,
-   Resend, the secrets, the deploy and the smoke test. Zach runs every step that
-   changes Cloudflare, Stripe or Resend.
+   the secrets, the deploy and the smoke test. Zach runs every step that changes Cloudflare or Stripe. Email needs no
+   step: the `MAIL` binding already names the app.
 6. Production follows the same steps with `--env production` and the `:production` scripts, after setting its
-   database id, `APP_URL` and `EMAIL_FROM` in `wrangler.jsonc` (and `routes` for its host). Live Stripe keys and
+   database id and `APP_URL` in `wrangler.jsonc` (and `routes` for its host). Live Stripe keys and
    `STRIPE_ALLOW_LIVE_KEYS: "true"` come last, from Zach, at launch.
 7. Zach adds a ruleset on `main` that requires the CI jobs `typecheck`, `lint`, `test`, `build` and `e2e` and the
    `owner-paths` check, and creates the `owner-approved` label ([docs/deploy.md](deploy.md), "Owner-only
