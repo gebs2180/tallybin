@@ -68,6 +68,11 @@ Each with who made it and when. New decisions go here; one that sets a rule also
   `EMAIL_FROM` must be at exactly `autoshed.app`. (Zach, 2026-12-21; for this app, Zach, 2026-12-28) The mail Worker
   counts and logs this app as `tallybin`, the name of its package, repository and Workers. A failed user email also goes
   to Sentry, because an alert about broken mail can't be mailed. (Session, 2026-12-28)
+- One address gets at most 3 account emails of a kind an hour and 6 a day. The count reuses `form_rate_limit`, so there
+  is no migration; answers never change, so the pages say "look for our newest link" rather than "sent". The confirmation
+  link a sign-in sends has its own count, so someone with their password can still get one. A failed email isn't
+  counted: after an outage people need a link at once. (Zach asked for the limit; numbers and design: Session,
+  2026-12-28)
 
 ## Background on two rules
 

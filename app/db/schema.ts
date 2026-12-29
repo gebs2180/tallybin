@@ -250,7 +250,7 @@ export const pageView = sqliteTable(
   (table) => [primaryKey({ columns: [table.day, table.utmSource] })],
 );
 
-/** Fixed-window counters for public forms. Keys are keyed hashes, never raw network addresses. */
+/** Fixed-window counters for public forms and account emails. Keys are keyed hashes, never a network or email address. */
 export const formRateLimit = sqliteTable("form_rate_limit", {
   key: text("key").primaryKey(),
   count: integer("count").notNull(),
