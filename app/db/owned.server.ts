@@ -21,7 +21,17 @@ import { and, eq, sql, type SQL } from "drizzle-orm";
 import type { SelectedFields, SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
 
 import type { Database } from "./client.server";
-import { card, client, clientPurchase, feedback, foundingOffer, note, purchase, userActivity } from "./schema";
+import {
+  billingNotice,
+  card,
+  client,
+  clientPurchase,
+  feedback,
+  foundingOffer,
+  note,
+  purchase,
+  userActivity,
+} from "./schema";
 
 /**
  * Every table whose rows belong to a user, keyed by its export name in schema.ts. Better Auth's own tables (session, account) are
@@ -45,6 +55,8 @@ export const USER_OWNED_TABLES = {
   userActivity,
   /** When the founding offer first appeared, written once by app/lib/founding-offer.server.ts. */
   foundingOffer,
+  /** The emails about paying the account was sent, written by app/lib/paid-notices.server.ts. */
+  billingNotice,
 } as const;
 
 export type UserOwnedTableName = keyof typeof USER_OWNED_TABLES;

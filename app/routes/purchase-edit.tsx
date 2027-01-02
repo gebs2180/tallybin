@@ -11,6 +11,7 @@ import { requireUser } from "~/lib/auth.server";
 import { formText } from "~/lib/forms";
 import { centsToInput, fieldErrors } from "~/lib/ledger";
 import { findPurchase, listCards, listStores, readPurchaseForm, updatePurchase, utcToday } from "~/lib/ledger.server";
+import { requireLedgerWrites } from "~/lib/paid-year.server";
 import { site } from "~/lib/site";
 
 import type { Route } from "./+types/purchase-edit";
@@ -47,6 +48,7 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
 
 export async function action({ request, context, params }: Route.ActionArgs) {
   const { user } = await requireUser(request, context);
+  await requireLedgerWrites(getApp(context), user.id);
   const mine = ownedBy(getApp(context).db, user.id);
   const found = await findPurchase(mine, params.purchaseId);
   if (!found) throw data(null, { status: 404 });

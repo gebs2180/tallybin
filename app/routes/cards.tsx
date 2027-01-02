@@ -12,6 +12,7 @@ import { requireUser } from "~/lib/auth.server";
 import { formText } from "~/lib/forms";
 import { CARD_LABEL_HINT, CardLabel, LIMITS } from "~/lib/ledger";
 import { listCards } from "~/lib/ledger.server";
+import { requireLedgerWrites } from "~/lib/paid-year.server";
 import { site } from "~/lib/site";
 
 import type { Route } from "./+types/cards";
@@ -41,6 +42,7 @@ interface CardResult {
 
 export async function action({ request, context }: Route.ActionArgs) {
   const { user } = await requireUser(request, context);
+  await requireLedgerWrites(getApp(context), user.id);
   const mine = ownedBy(getApp(context).db, user.id);
   const form = await request.formData();
   const cardId = formText(form, "cardId");

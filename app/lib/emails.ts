@@ -15,7 +15,14 @@ export function escapeHtml(value: string): string {
     .replaceAll("'", "&#39;");
 }
 
-function layout(options: { heading: string; intro: string; action: string; url: string; outro: string }): string {
+/** The one layout: a heading, one paragraph, a button, a closing line. */
+export function layout(options: {
+  heading: string;
+  intro: string;
+  action: string;
+  url: string;
+  outro: string;
+}): string {
   const url = escapeHtml(options.url);
   return `<!doctype html>
 <html lang="en">

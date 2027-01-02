@@ -9,7 +9,7 @@
  * Portability: keep defaults in TypeScript (`$defaultFn`) rather than SQLite-only SQL, so moving to Postgres later
  * only means switching the column builders (sqlite-core -> pg-core) and regenerating migrations.
  */
-import { index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 import { user } from "./auth-schema";
 
@@ -349,3 +349,30 @@ export const foundingOffer = sqliteTable("founding_offer", {
     .references(() => user.id, { onDelete: "cascade" }),
   firstShownAt: integer("first_shown_at", { mode: "timestamp_ms" }).notNull(),
 });
+
+/**
+ * The emails about paying that each account was sent (app/lib/paid-notices.server.ts), one row per account and kind, so
+ * none goes out twice and nobody is limited before 30 days after theirs (app/lib/paid-year.server.ts).
+ *
+ * - `sentAt` set: sent.
+ * - Neither set: the send failed and nothing went out. The next daily run tries again.
+ * - Only `claimedAt` set: being sent now or, if it stays so, nobody knows whether it went out. It isn't sent again.
+ */
+export const billingNotice = sqliteTable(
+  "billing_notice",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** "paid-from", "paid-from-member", or "renewal:<purchase id>" for the payment whose year ends last. */
+    kind: text("kind").notNull(),
+    claimedAt: integer("claimed_at", { mode: "timestamp_ms" }),
+    sentAt: integer("sent_at", { mode: "timestamp_ms" }),
+    /** The moment the email named as the end of the account's free time or year. It is honored if PAID_FROM moves. */
+    promisedUntil: integer("promised_until", { mode: "timestamp_ms" }),
+  },
+  (table) => [uniqueIndex("billing_notice_user_id_kind_unique").on(table.userId, table.kind)],
+);

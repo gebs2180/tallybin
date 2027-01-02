@@ -33,6 +33,7 @@ const SOURCE_LABEL: Record<string, string> = {
   request: "Server error on a page or API call",
   email: "Email send",
   cron: "Scheduled job",
+  billing_notice: "Emails about paying",
 };
 
 /** What a person can do about each source. */
@@ -42,6 +43,8 @@ const SOURCE_HINT: Record<string, string> = {
   email:
     "A user didn't get an email (sign-up link, password reset). The reason follows the status: app_limit or total_limit means the day's emails are used up until midnight UTC, key_refused means Resend no longer accepts the lab's key, so no app can send. See docs/ops/runbook.md.",
   cron: "The scheduled job failed before it finished. It runs again at its next time.",
+  billing_notice:
+    "Accounts whose email didn't go out keep full access until 30 days after it does. See docs/deploy.md, 7c: PAID_FROM and settling an email that may have gone out.",
 };
 
 /** Failures closer together than this, for the same source and key, are recorded but not emailed again. */

@@ -8,6 +8,7 @@ import { requireUser } from "~/lib/auth.server";
 import { formText } from "~/lib/forms";
 import { fieldErrors } from "~/lib/ledger";
 import { addPurchase, findClient, listCards, listStores, readPurchaseForm, utcToday } from "~/lib/ledger.server";
+import { requireLedgerWrites } from "~/lib/paid-year.server";
 import { site } from "~/lib/site";
 
 import type { Route } from "./+types/purchase-new";
@@ -18,6 +19,8 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 export async function loader({ request, context, params }: Route.LoaderArgs) {
   const { user } = await requireUser(request, context);
+  // Before the form is filled in, not after.
+  await requireLedgerWrites(getApp(context), user.id);
   const mine = ownedBy(getApp(context).db, user.id);
   const found = await findClient(mine, params.clientId);
   if (!found) throw data(null, { status: 404 });
@@ -32,6 +35,7 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
 
 export async function action({ request, context, params }: Route.ActionArgs) {
   const { user } = await requireUser(request, context);
+  await requireLedgerWrites(getApp(context), user.id);
   const mine = ownedBy(getApp(context).db, user.id);
   const form = await request.formData();
   const parsed = readPurchaseForm(form);

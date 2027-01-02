@@ -14,13 +14,17 @@ The rules that always apply are in [AGENTS.md](../AGENTS.md). If this file contr
 - `app/lib/config.server.ts` validates the configuration on every request. A bad configuration makes the Worker
   answer 500 and log `config.invalid` with the setting's name (never its value).
 - R2 (`FILES`) and Queues (`JOBS`) are stubbed, commented out, in `wrangler.jsonc`. Uncomment, create the resource
-  (Zach), then `npm run typegen`. One Cron Trigger is on (`0 8 * * *`, the daily summary): add an app's jobs to
+  (Zach), then `npm run typegen`. One Cron Trigger is on (`0 8 * * *`: the daily summary, then the emails about paying once `PAID_FROM` is set): add an app's jobs to
   `app/lib/jobs.server.ts`, and count the account's Cron Triggers first (5 on Workers Free).
 - Two optional secrets are not in `secrets.required`, on purpose (Wrangler refuses to deploy while a required secret is
   unset): `SENTRY_DSN` (error reporting, off without it) and `MAINTENANCE_BANNER` (a notice on every page, set and
   removed with `wrangler secret put` / `delete`, no code deploy). Their types are in `app/env.d.ts`. Vars
   `SUPPORT_EMAIL` (Reply-To on every email, and the footer's Help address) and `EMAIL_DAILY_ALERT_AT` are in every
   environment. See [docs/ops/monitoring.md](ops/monitoring.md).
+
+- `PAID_FROM` is the day the app becomes a paid app (midnight Eastern), `""` for off. Missing or not a day: off, logged
+  as `config.paid_from_ignored` and reported by the daily job, never `config.invalid`. What it does: [docs/deploy.md](deploy.md), 7c.
+  A route that adds to or changes the ledger calls `requireLedgerWrites` (`app/lib/paid-year.server.ts`) first.
 
 ## Security and operations
 

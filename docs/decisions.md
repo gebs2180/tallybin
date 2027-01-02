@@ -73,6 +73,10 @@ Each with who made it and when. New decisions go here; one that sets a rule also
   link a sign-in sends has its own count, so someone with their password can still get one. A failed email isn't
   counted: after an outage people need a link at once. (Zach asked for the limit; numbers and design: Session,
   2026-12-28)
+- The paid year is built but off (`PAID_FROM` empty). Years are worked out from the payments and never stored; only when
+  each account was emailed is (`billing_notice`). An email that may have gone out is never sent again, and its account
+  isn't limited until someone checks. What an account without a year can do, when a late payment's year starts and the
+  emails' wording wait for Zach. (Session, 2027-01-02)
 
 ## Background on two rules
 

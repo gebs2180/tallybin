@@ -313,6 +313,48 @@ npm.cmd run purchase:grant -- --env preview --revoke
 If a payment was refunded before it was recorded, record it first and then revoke it: until then the app can't tell
 whose it was, and goes on offering that account the year.
 
+## 7c. Becoming a paid app (Zach)
+
+`PAID_FROM` in `wrangler.jsonc` is the day Bowerkeep becomes a paid app, as `"2027-03-15"`: midnight Eastern that
+day. `""` turns all of this off. A value that isn't a day counts as off too, and the daily failure alert says so.
+
+What setting it does, in order:
+
+1. From 45 days before, the daily job (08:00 UTC) emails every account with a confirmed address, at most 20 a day. A
+   founding member is told their start and end; anyone else, until when it stays free for them. Each account gets it
+   once; a member refunded later gets it once more, with the words for everyone else. A new account gets it the morning
+   after it confirms its address.
+2. On the day, founding years start, and run 12 calendar months. The account page shows the dates from the moment
+   `PAID_FROM` is set. A payment recorded after the day starts its year when it is recorded.
+3. An account without a year can't add or change clients, purchases or cards from that day, or from 30 days after its
+   own email if that is later. It can still sign in, read, download and delete the account. An account whose email
+   never went out is not limited.
+4. 32 days before a founding year ends, its member is emailed the $99 renewal price, once.
+
+Before setting it:
+
+1. Approve the emails' wording (`app/lib/paid-notices.server.ts`) and any change to the privacy page and the terms.
+2. Pick a day at least 45 days ahead. A nearer day works, but the accounts are then limited later than the day.
+3. End the founding offer (7b): its card says the app is free until a day to come.
+4. Set `EARLY_ACCESS_BANNER` to `"false"`, and change the home page (`app/routes/home.tsx`): both say early access is
+   free, and the home page's price is "$12 a month" where the emails say $120 a year.
+5. Decide how the $120 year is paid and recorded. There is no product for it yet: `purchase:grant` records founding
+   years only, and would tell a $120 buyer that they can renew at $99.
+
+Then set `PAID_FROM` in `env.preview` and merge. Once emails have gone out, don't move the day: they name it, and
+nobody gets a second one. Setting it back to `""` stops the emails and lifts every limit at once; the record of who was
+told stays.
+
+**"emails may not have gone out"** in a failure alert: the mail Worker didn't answer, so the app doesn't know, and it
+won't risk a second email. It reports them daily until they are settled. List them:
+
+```powershell
+npx.cmd wrangler d1 execute tallybin-preview --remote --config wrangler.jsonc --env preview --command "SELECT billing_notice.id, user.email, kind, datetime(claimed_at / 1000, 'unixepoch') AS tried_at FROM billing_notice JOIN user ON user.id = user_id WHERE sent_at IS NULL AND claimed_at IS NOT NULL"
+```
+
+Look each address up in Resend's log. Ask a session for the SQL for those ids: an email that went out gets `sent_at` set
+to `claimed_at`, and one that didn't gets `claimed_at` emptied, so the next run sends it.
+
 ## 8. Smoke test (anyone)
 
 ```powershell

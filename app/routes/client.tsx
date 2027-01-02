@@ -34,6 +34,7 @@ import {
   unmarkInvoiced,
   utcToday,
 } from "~/lib/ledger.server";
+import { requireLedgerWrites } from "~/lib/paid-year.server";
 import { site } from "~/lib/site";
 
 import type { Route } from "./+types/client";
@@ -75,6 +76,7 @@ const refused = (intent: string, message: string, errors: Record<string, string>
 
 export async function action({ request, context, params }: Route.ActionArgs) {
   const { user } = await requireUser(request, context);
+  await requireLedgerWrites(getApp(context), user.id);
   const mine = ownedBy(getApp(context).db, user.id);
   const found = await findClient(mine, params.clientId);
   if (!found) throw data(null, { status: 404 });
