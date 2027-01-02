@@ -47,8 +47,8 @@ export default function Privacy() {
           <li>Messages you send through the feedback box.</li>
           <li>How many days you have used {site.name} and the last one, not what you did on them.</li>
           <li>
-            If we offer you the founding-member year: when the offer first appeared to you, so its 14 days are the same
-            whenever you look.
+            If we offer you the founding-member year: the date the offer first appeared to you, so your 14 days to
+            decide don&apos;t change.
           </li>
         </ul>
         <p>
