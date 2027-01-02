@@ -19,8 +19,9 @@ Some sections set a PowerShell variable in one block and use it in the next: run
 
 ## When something looks wrong
 
-The lab's health check (`autonomy`, workflow **live-health**, every 30 minutes) emails Zach when a check fails. Its
-run page has a table of every check. Then, in this order:
+The lab's health check (`autonomy`, workflow **live-health**) emails Zach when a check fails. It runs about every 5
+hours, sometimes up to 9 apart (its schedule asks for every 30 minutes, but GitHub starts it less often), so a user may
+notice first. Its run page has a table of every check. Then, in this order:
 
 1. **Is it down?** Run the smoke test. It names the failing check:
 
@@ -199,15 +200,43 @@ database.
    New-Item -ItemType Directory -Force "$HOME\db-exports" | Out-Null; npx.cmd wrangler d1 export tallybin-preview --remote --config wrangler.jsonc --env preview --output "$HOME\db-exports\tallybin-preview-$(Get-Date -Format yyyyMMdd-HHmm).sql"
    ```
 
-2. Pick the minute to go back to, in UTC, and restore (**Zach**). Wrangler names the database and asks before it
-   overwrites anything: answer `y` only if the name is `tallybin-preview`. Write down the "previous bookmark" it
-   prints: restoring to that undoes this restore.
+2. Pick the minute to go back to, in UTC. This only remembers it:
 
    ```powershell
-   $when = Read-Host "Restore to (UTC, like 2026-12-18T21:00:00Z)"; npx.cmd wrangler d1 time-travel restore tallybin-preview --timestamp $when --config wrangler.jsonc
+   $when = Read-Host "Restore to (UTC, like 2026-12-18T21:00:00Z)"
    ```
 
-3. Run the smoke test, then check the data the user reported.
+3. Just before restoring, note who is in the database (read-only), and keep this window open for step 6. If it prints
+   STOP, try again. If it still does because the bad change broke those tables, restore anyway, skip step 6 and ask a
+   session to work out who came back:
+
+   ```powershell
+   $before = $null; $found = npx.cmd wrangler d1 execute tallybin-preview --remote --config wrangler.jsonc --env preview --json --command "SELECT 'account' AS entry, id, email FROM user; SELECT 'early access' AS entry, id, email FROM waitlist" | Out-String; if ($LASTEXITCODE -ne 0) { "STOP: the lookup failed"; $found } else { $before = @(($found | ConvertFrom-Json).results | Where-Object { $_.id }); "In the database: $($before.Count)" }
+   ```
+
+4. Restore straight after (**Zach**): someone who deletes their account between steps 3 and 4 comes back unlisted.
+   Wrangler names the database and asks before it overwrites anything: answer `y` only if the name is
+   `tallybin-preview`. Write down the "previous bookmark" it prints: restoring to that undoes this restore.
+
+   ```powershell
+   npx.cmd wrangler d1 time-travel restore tallybin-preview --timestamp $when --config wrangler.jsonc
+   ```
+
+5. Run the smoke test, then check the data the user reported.
+
+6. See who the restore brought back and who it lost (read-only, same window):
+
+   ```powershell
+   if ($null -eq $before) { "STOP: this window doesn't have step 3's list" } else { $found = npx.cmd wrangler d1 execute tallybin-preview --remote --config wrangler.jsonc --env preview --json --command "SELECT 'account' AS entry, id, email FROM user; SELECT 'early access' AS entry, id, email FROM waitlist" | Out-String; if ($LASTEXITCODE -ne 0) { "STOP: the lookup failed"; $found } else { $after = @(($found | ConvertFrom-Json).results | Where-Object { $_.id }); $back = @($after | Where-Object { @($before.id) -notcontains $_.id }); $lost = @($before | Where-Object { @($after.id) -notcontains $_.id }); "Came back: $($back.Count)"; $back | ForEach-Object { "  $($_.entry): $($_.email)" }; "Lost: $($lost.Count)"; $lost | ForEach-Object { "  $($_.entry): $($_.email)" } } }
+   ```
+
+   - **Came back:** they deleted their account, or were taken off the early-access list, after that minute. Remove an
+     `account` again with [Delete](#delete), and an `early access` entry on its own from `/admin`, which leaves any
+     account alone. If the bad change is what deleted people, they're listed here too and should stay: if you can't
+     tell them apart, ask a session before deleting anyone.
+   - **Lost:** they joined after that minute. Write to them: they have to sign up, or join the list, again.
+
+7. Once the restore has held, delete the export from step 1: it holds everyone's data.
 
 ## Restore drill
 
@@ -217,8 +246,11 @@ the steps are in `docs/ops/runbook.md` in `gebs2180/app-template`, "Restore dril
 
 ## Requests for a person's data
 
-A user writes to `privacy@autoshed.app` asking for a copy of their data, or for it to be deleted. Until export and
-delete are buttons in the app, Zach does each by hand with the commands below.
+A user writes to `privacy@autoshed.app` asking for a copy of their data, or for it to be deleted. The app does both by
+itself: a signed-in user's account page (`https://bowerkeep.autoshed.app/account`) has a download of their data and
+**Delete my account**, which asks for their password. **Point them there first.** Do it by hand, with the commands
+below, when they can't sign in (and **Forgot your password?** doesn't help), when they only joined the early-access
+list, or when they'd rather we did it.
 
 1. **Answer the same day** that it's received (saved reply 3 or 4 comes later). How fast it's done is Zach's promise
    to set (ops review, decision 5); until he does, aim for within a week.
@@ -227,35 +259,95 @@ delete are buttons in the app, Zach does each by hand with the commands below.
 3. **Log it** in the private folder (`~\projects\autoshed-private`), not in this repository: the date received, the
    app, export or delete, the date done, and for a delete the bookmark from before it. No email address in the log.
 
-The SQL below matches this repository's tables. If the app adds a table that holds personal data, add it here in the
-same PR.
+### What each table holds
 
-Set the address once, in one PowerShell window (it's lowercased, and quotes are escaped for SQL):
+Every table in the database, and what the commands below do with it. `test/workers/data-request-runbook.test.ts` fails
+when a table in `app/db/schema.ts` is missing here, and runs the commands' SQL against two accounts: a new table gets
+its row, and its lines in the commands, in the same PR.
+
+| Table                | Holds                                                          | Tied to a person by                     | In the export                              | On deletion                                                                               |
+| -------------------- | -------------------------------------------------------------- | --------------------------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `user`               | Name, email address, when the account was made                 | Its `id` and `email`                    | Yes                                        | Deleted                                                                                   |
+| `session`            | Sign-ins: when, network address, browser                       | `user_id`                               | Yes, without the sign-in token             | Deleted                                                                                   |
+| `account`            | How they sign in, and the password's hash                      | `user_id`                               | Yes, without the hash or any token         | Deleted                                                                                   |
+| `client`             | Their clients                                                  | `user_id`                               | Yes                                        | Deleted                                                                                   |
+| `card`               | Their cards' labels                                            | `user_id`                               | Yes                                        | Deleted                                                                                   |
+| `client_purchase`    | What they bought for clients                                   | `user_id`                               | Yes                                        | Deleted                                                                                   |
+| `feedback`           | What they sent through the feedback box                        | `user_id`                               | Yes                                        | Deleted                                                                                   |
+| `note`               | Nothing: the template's example table, which no page uses      | `user_id`                               | Yes                                        | Deleted                                                                                   |
+| `user_activity`      | How many days they used the app, and the last one              | `user_id`                               | Yes                                        | Deleted                                                                                   |
+| `purchase`           | Their payments to us: product, amount, status, Stripe's ids    | `user_id`                               | Yes                                        | Kept, with `user_id` emptied: a payment record with no name or address, to match Stripe's |
+| `waitlist`           | Early-access entry: address, business name, city, answer       | `email`; no link to the account         | Yes, by hand only: the app's file omits it | Deleted                                                                                   |
+| `verification`       | Pending password resets                                        | `value` is the user's id                | No: short-lived secrets                    | Deleted                                                                                   |
+| `payment_revocation` | Refunded and disputed payments                                 | Stripe's payment id only                | No: `purchase` shows the status            | Kept, so a refunded payment can't grant access again                                      |
+| `stripe_event`       | Ids of the Stripe events already handled                       | Nothing                                 | No: not about a person                     | Kept, so an event isn't handled twice                                                     |
+| `invite`             | Invite links, as hashes, with Zach's label and a count of uses | Nothing: who used a link isn't recorded | No: not tied to an account                 | Kept. If Zach put the person's name in a link's label, ask a session for SQL to change it |
+| `rate_limit`         | Sign-in attempts per network address and path                  | A network address, not an account       | No: not tied to an account                 | Kept: old counters are cleared as later attempts come in                                  |
+| `form_rate_limit`    | Form and account-email counters                                | A keyed hash, which can't be looked up  | No: can't be matched to a person           | Kept: counters over a day old are cleared as the home page is used                        |
+| `page_view`          | Home page views per day and source                             | Nothing                                 | No: counts only                            | Kept: counts only                                                                         |
+| `ops_failure`        | Failures: where, and the error's class                         | Nothing                                 | No: not about a person                     | Kept: cleared after 7 days                                                                |
+| `email_send_count`   | Emails sent per day                                            | Nothing                                 | No: counts only                            | Kept: cleared after 30 days                                                               |
+
+### Start here, for both
+
+Use one PowerShell window, and keep it open for all the steps. This asks for the address and lowercases it, as the app
+does. An address with unusual characters is refused, because it goes into the commands:
 
 ```powershell
-$email = (Read-Host "The requester's email address").Trim().ToLower(); $q = $email.Replace("'", "''"); $email
+$id = ""; $q = ""; $email = (Read-Host "The requester's email address").Trim().ToLower(); if ($email -match "^[a-z0-9._+'-]+@[a-z0-9.-]+$") { $q = $email.Replace("'", "''"); "Address: $email" } else { "STOP: not an address these commands can take: $email" }
+```
+
+Then find their account (read-only). "No account" is right for someone who only joined the early-access list. If either
+block prints STOP, don't go on:
+
+```powershell
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; $id = ""; $found = npx.cmd wrangler d1 execute tallybin-preview --remote --config wrangler.jsonc --env preview --json --command "SELECT id FROM user WHERE email = '$q'" | Out-String; if ($LASTEXITCODE -ne 0) { "STOP: the lookup failed"; $found } else { $id = [string]($found | ConvertFrom-Json).results.id; if ($id) { "Account: $id" } else { "No account" } }
 ```
 
 ### Export
 
-What the app holds about a person: their waitlist row (email, business name, city, their answer about how they track
-things, and where they came from). Once accounts are open, also their account (name, email, when), their sign-in
-sessions (with the IP address and browser they signed in from), their notes and their purchases (no card data:
-Stripe holds that). On 2026-12-15 Bowerkeep is a landing page: sign-up and checkout are off, and the only account is
-Zach's admin. When the first version adds tables that hold customers' records, its PR adds them to the export and
-the delete below. Password hashes are left out. This writes one JSON file outside the repository:
+If they can sign in, ask them to use the download on their account page: it's one CSV file with everything tied to the
+account. It leaves out their early-access entry, if they have one, so use the commands here if they want that too.
+
+By hand (read-only). First the list of what to read, one line per table:
 
 ```powershell
-New-Item -ItemType Directory -Force "$HOME\data-requests" | Out-Null; $out = "$HOME\data-requests\tallybin-export-$(Get-Date -Format yyyyMMdd-HHmm).json"; npx.cmd wrangler d1 execute tallybin-preview --remote --config wrangler.jsonc --env preview --json --command "SELECT id, name, email, email_verified, created_at, updated_at FROM user WHERE email = '$q'; SELECT s.created_at, s.updated_at, s.expires_at, s.ip_address, s.user_agent FROM session s JOIN user u ON u.id = s.user_id WHERE u.email = '$q'; SELECT n.body, n.created_at, n.updated_at FROM note n JOIN user u ON u.id = n.user_id WHERE u.email = '$q'; SELECT p.product_id, p.amount_total, p.currency, p.status, p.created_at FROM purchase p JOIN user u ON u.id = p.user_id WHERE u.email = '$q'; SELECT email, business_name, city, tracking_answer, utm_source, created_at FROM waitlist WHERE email = '$q'" | Out-File -Encoding utf8 $out; $out
+$export = @(
+  "SELECT 'user' AS data, * FROM user WHERE id = '$id'"
+  "SELECT 'session' AS data, id, created_at, updated_at, expires_at, ip_address, user_agent, user_id FROM session WHERE user_id = '$id'"
+  "SELECT 'account' AS data, id, account_id, provider_id, user_id, access_token_expires_at, refresh_token_expires_at, scope, created_at, updated_at FROM account WHERE user_id = '$id'"
+  "SELECT 'client' AS data, * FROM client WHERE user_id = '$id'"
+  "SELECT 'card' AS data, * FROM card WHERE user_id = '$id'"
+  "SELECT 'client_purchase' AS data, * FROM client_purchase WHERE user_id = '$id'"
+  "SELECT 'feedback' AS data, * FROM feedback WHERE user_id = '$id'"
+  "SELECT 'note' AS data, * FROM note WHERE user_id = '$id'"
+  "SELECT 'user_activity' AS data, * FROM user_activity WHERE user_id = '$id'"
+  "SELECT 'purchase' AS data, * FROM purchase WHERE user_id = '$id'"
+  "SELECT 'waitlist' AS data, * FROM waitlist WHERE email = '$q'"
+) -join "; "
 ```
 
-Times are milliseconds since 1970 (UTC). Read the file once, attach it to saved reply 3, then delete it:
+Then write them to one JSON file outside the repository. Each row names its table in `data`; a table with nothing in it
+shows as an empty `results`:
+
+```powershell
+New-Item -ItemType Directory -Force "$HOME\data-requests" | Out-Null; $out = "$HOME\data-requests\tallybin-export-$(Get-Date -Format yyyyMMdd-HHmm).json"; npx.cmd wrangler d1 execute tallybin-preview --remote --config wrangler.jsonc --env preview --json --command $export | Out-File -Encoding utf8 $out; $out
+```
+
+Times are milliseconds since 1970 (UTC), and money is in cents. Read the file once, attach it to saved reply 3, then
+delete it:
 
 ```powershell
 Remove-Item $out
 ```
 
+Not in the database, so add it if they ask for everything: if they paid, the founding-member record the privacy page
+describes ("If you pay").
+
 ### Delete
+
+If they can sign in, ask them to use **Delete my account** on their account page: it deletes the same rows, the
+early-access entry included. Then only steps 6 and 7 are left. By hand:
 
 1. Note the bookmark, so a mistake can be undone (it goes in the log):
 
@@ -263,24 +355,66 @@ Remove-Item $out
    npx.cmd wrangler d1 time-travel info tallybin-preview --config wrangler.jsonc
    ```
 
-2. See what will go (read-only). Each count should be what you expect; if all are 0, the address isn't in the app:
+2. List what to count, one line per table:
 
    ```powershell
-   npx.cmd wrangler d1 execute tallybin-preview --remote --config wrangler.jsonc --env preview --command "SELECT (SELECT count(*) FROM user WHERE email = '$q') AS accounts, (SELECT count(*) FROM note WHERE user_id IN (SELECT id FROM user WHERE email = '$q')) AS notes, (SELECT count(*) FROM purchase WHERE user_id IN (SELECT id FROM user WHERE email = '$q')) AS purchases, (SELECT count(*) FROM waitlist WHERE email = '$q') AS waitlist_rows"
+   $count = "SELECT " + (@(
+     "(SELECT count(*) FROM user WHERE id = '$id' OR email = '$q') AS user"
+     "(SELECT count(*) FROM session WHERE user_id = '$id') AS session"
+     "(SELECT count(*) FROM account WHERE user_id = '$id') AS account"
+     "(SELECT count(*) FROM client WHERE user_id = '$id') AS client"
+     "(SELECT count(*) FROM card WHERE user_id = '$id') AS card"
+     "(SELECT count(*) FROM client_purchase WHERE user_id = '$id') AS client_purchase"
+     "(SELECT count(*) FROM feedback WHERE user_id = '$id') AS feedback"
+     "(SELECT count(*) FROM note WHERE user_id = '$id') AS note"
+     "(SELECT count(*) FROM user_activity WHERE user_id = '$id') AS user_activity"
+     "(SELECT count(*) FROM purchase WHERE user_id = '$id') AS purchase"
+     "(SELECT count(*) FROM waitlist WHERE email = '$q') AS waitlist"
+     "(SELECT count(*) FROM verification WHERE value = '$id') AS verification"
+   ) -join ", ")
    ```
 
-3. Delete (**Zach**). Purchases stay, with the link to the person removed: they hold no name or email, and Stripe
-   keeps the payment record it needs for tax and refunds.
+3. See what will go (read-only). If every count is 0, the address isn't in the app:
 
    ```powershell
-   npx.cmd wrangler d1 execute tallybin-preview --remote --config wrangler.jsonc --env preview --command "DELETE FROM verification WHERE identifier = '$q' OR value IN (SELECT id FROM user WHERE email = '$q'); DELETE FROM session WHERE user_id IN (SELECT id FROM user WHERE email = '$q'); DELETE FROM account WHERE user_id IN (SELECT id FROM user WHERE email = '$q'); DELETE FROM note WHERE user_id IN (SELECT id FROM user WHERE email = '$q'); UPDATE purchase SET user_id = NULL WHERE user_id IN (SELECT id FROM user WHERE email = '$q'); DELETE FROM user WHERE email = '$q'; DELETE FROM waitlist WHERE email = '$q'"
+   npx.cmd wrangler d1 execute tallybin-preview --remote --config wrangler.jsonc --env preview --json --command $count
    ```
 
-4. Run step 2 again: every count should be 0.
-5. Outside the database: if they paid, Stripe > **Customers**, find them, and delete the customer unless a payment
-   is still refundable or disputed. Resend's log of mail sent to them expires on Resend's own schedule.
-6. Send saved reply 4. It says what is still kept: Time Travel copies for up to 7 days, and any export file until
-   it's deleted.
+4. Delete (**Zach**). Payments stay, with the link to the person removed. First the list, which changes nothing yet:
+
+   ```powershell
+   $delete = @(
+     "DELETE FROM waitlist WHERE email = '$q'"
+     "DELETE FROM verification WHERE value = '$id'"
+     "DELETE FROM session WHERE user_id = '$id'"
+     "DELETE FROM account WHERE user_id = '$id'"
+     "DELETE FROM client_purchase WHERE user_id = '$id'"
+     "DELETE FROM card WHERE user_id = '$id'"
+     "DELETE FROM client WHERE user_id = '$id'"
+     "DELETE FROM feedback WHERE user_id = '$id'"
+     "DELETE FROM note WHERE user_id = '$id'"
+     "DELETE FROM user_activity WHERE user_id = '$id'"
+     "UPDATE purchase SET user_id = NULL WHERE user_id = '$id'"
+     "DELETE FROM user WHERE id = '$id'"
+   ) -join "; "
+   ```
+
+   Then run it:
+
+   ```powershell
+   npx.cmd wrangler d1 execute tallybin-preview --remote --config wrangler.jsonc --env preview --command $delete
+   ```
+
+5. Run step 3 again in the same window, which still knows the account's id: every count should be 0.
+6. Outside the database:
+   - Feedback they sent was also emailed to the addresses in `ADMIN_EMAILS`: delete those emails.
+   - If they paid: Stripe > **Customers**, find them, and delete the customer unless a payment is still refundable or
+     disputed. The founding-member record stays, as the privacy page says.
+   - Full exports in `$HOME\db-exports` made before this deletion, the same day's included, still hold their
+     rows until those files are deleted.
+   - Resend's log of mail sent to them expires on Resend's own schedule.
+7. Send saved reply 4. It says backups expire within 7 days: true of Time Travel, but only true of the export files
+   above if they're gone by then. Check before you send it.
 
 ## Saved replies
 
