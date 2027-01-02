@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 
 import { FormAlert } from "~/components/form-alert";
+import { TextLink } from "~/components/text-link";
 import { Button } from "~/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card";
 import { Field, FieldDescription, FieldLabel } from "~/components/ui/field";
@@ -76,8 +77,9 @@ export default function Account({ loaderData }: Route.ComponentProps) {
             </CardTitle>
             <CardDescription>
               This deletes your account and everything you&apos;ve added, straight away. It can&apos;t be undone, so
-              download your data first if you want a copy. Records of payments stay with Stripe, which handles them, and
-              our copy no longer names you.
+              download your data first if you want a copy. If you paid, this doesn&apos;t refund you or remove the
+              payment records: Stripe keeps its own, and we keep the short one described on the{" "}
+              <TextLink to="/privacy">privacy page</TextLink>, which includes your email address.
             </CardDescription>
           </CardHeader>
           <CardContent>

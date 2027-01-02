@@ -282,12 +282,23 @@ the payment's id in Stripe (it starts with `pi_`), and neither is logged or put 
 npm.cmd run purchase:grant -- --env preview
 ```
 
-Running it again for the same payment changes nothing. After a refund, this asks for the payment id and marks that
-founding year refunded, for good:
+Running it again for the same payment changes nothing. A member sees "You’re a founding member" on the client list.
+
+If a payment was recorded on the wrong account, don't revoke it: move it. This asks for the wrong account's email, the
+right account's email and the payment's id, and changes nothing unless all three match. A refunded payment stays put:
+
+```powershell
+npm.cmd run purchase:grant -- --env preview --move
+```
+
+After a refund, this asks for the payment id and marks that founding year refunded, for good:
 
 ```powershell
 npm.cmd run purchase:grant -- --env preview --revoke
 ```
+
+If a payment was refunded before it was recorded, record it first and then revoke it: until then the app can't tell
+whose it was, and goes on offering that account the year.
 
 ## 8. Smoke test (anyone)
 
