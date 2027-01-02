@@ -25,7 +25,7 @@ export default function Privacy() {
       <header className="flex flex-col gap-2">
         <h1 className="text-3xl font-semibold tracking-tight">Privacy</h1>
         <p className="text-muted-foreground">
-          What {site.name} stores, why, and how to get it back or have it deleted. Last changed December 23, 2026.
+          What {site.name} stores, why, and how to get it back or have it deleted. Last changed January 2, 2027.
         </p>
       </header>
 
@@ -46,6 +46,10 @@ export default function Privacy() {
           <li>The sample client and purchases we add when you first sign in, until you clear them.</li>
           <li>Messages you send through the feedback box.</li>
           <li>How many days you have used {site.name} and the last one, not what you did on them.</li>
+          <li>
+            If we offer you the founding-member year: the date the offer first appeared to you, so your 14 days to
+            decide don&apos;t change.
+          </li>
         </ul>
         <p>
           Please don&apos;t enter clients&apos; full names, home addresses or anything else about them that you
