@@ -165,9 +165,9 @@ Before every commit: `npm run typecheck`, `npm run lint`, `npm test`, `npm run b
 
 ## Tests
 
-- Workers tests use the fake keys in `vitest.config.ts`, never real ones, and stub outbound `fetch` (Stripe, Resend).
-  Helpers in `test/workers/helpers.ts`: `createSignedInUser`, `createAppContext`, `routeArgs`, `post`. They run with
-  checkout on and `ACCESS_MODE` `"open"`.
+- Workers tests use the fake keys in `vitest.config.ts`, never real ones, and stub outbound `fetch` (Stripe).
+  Mail goes to a stand-in `MAIL` binding. Helpers in `test/workers/helpers.ts`: `createSignedInUser`,
+  `createAppContext`, `routeArgs`, `post`. They run with checkout on and `ACCESS_MODE` `"open"`.
 - Storage is isolated per test file, not per test: use unique emails and ids within a file.
 - Write fake Stripe-looking values from parts (`["sk", "test", "x"].join("_")`) so secret scanners stay quiet.
 - Property tests (`*.property.test.ts`) run from a fixed seed with `npm test`; to replay a failure, see
