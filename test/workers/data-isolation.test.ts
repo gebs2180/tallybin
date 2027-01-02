@@ -32,7 +32,7 @@ import * as purchaseEdit from "~/routes/purchase-edit";
 import * as purchaseNew from "~/routes/purchase-new";
 import * as toReturn from "~/routes/to-return";
 
-import { createAppContext, createSignedInUser, get, post, routeArgs, thrownBy } from "./helpers";
+import { createAppContext, createSignedInUser, get, post, routeArgs, testEnv, thrownBy } from "./helpers";
 
 type SignedIn = Awaited<ReturnType<typeof createSignedInUser>>;
 
@@ -240,6 +240,16 @@ const TABLES: { [K in UserOwnedTableName]: TableCase<(typeof USER_OWNED_TABLES)[
       app.ctx = ctx;
       await dashboard.loader(routeArgs(get("/dashboard", bob.cookie), context));
       await waitOnExecutionContext(ctx);
+    },
+  },
+  foundingOffer: {
+    row: (userId) => ({ id: crypto.randomUUID(), userId, firstShownAt: new Date("2027-01-10T12:00:00Z") }),
+    change: { firstShownAt: new Date("2027-01-20T12:00:00Z") },
+    async routes({ bob }) {
+      // Only the dashboard reads it, and with the offer on B's own load must leave A's row alone.
+      const { context } = createAppContext(testEnv({ FOUNDING_OFFER_URL: "https://buy.stripe.com/test_abc" }));
+      const page = await dashboard.loader(routeArgs(get("/dashboard", bob.cookie), context));
+      expect(page.foundingOffer).toBeNull();
     },
   },
 };

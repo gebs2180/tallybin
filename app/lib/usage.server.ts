@@ -1,12 +1,12 @@
 /** The owner's usage counts for /admin (requireAdmin guards the page): counts across all users, nothing else. */
-import { and, count, countDistinct, eq, getTableName, gte, lte, notExists, sql } from "drizzle-orm";
+import { and, count, countDistinct, eq, getTableName, gt, gte, lte, notExists, sql } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import type { Database } from "../db/client.server";
 import { USER_OWNED_TABLES, type OwnedTable } from "../db/owned.server";
-import { clientPurchase, purchase, user, userActivity } from "../db/schema";
+import { clientPurchase, foundingOffer, purchase, user, userActivity } from "../db/schema";
 import { utcDay } from "./activity.server";
-import { FOUNDING_MIN_AGE_MS } from "./founding-offer.server";
+import { FOUNDING_MIN_AGE_MS, FOUNDING_WINDOW_MS } from "./founding-offer.server";
 import { FOUNDING_YEAR } from "./products";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -36,7 +36,14 @@ export async function usageCounts(db: Database, now = Date.now()) {
       .where(gte(userActivity.lastActiveDay, sinceDay(days)))
       .get();
 
-  const [accounts, confirmed, today, week, month, byDays, tables, passMark, founding] = await Promise.all([
+  const noFoundingYear = notExists(
+    db
+      .select({ id: purchase.id })
+      .from(purchase)
+      .where(and(eq(purchase.userId, user.id), eq(purchase.productId, FOUNDING_YEAR.id))),
+  );
+
+  const [accounts, confirmed, today, week, month, byDays, tables, passMark, founding, openOffers] = await Promise.all([
     db.select({ total: count() }).from(user).get(),
     db.select({ total: count() }).from(user).where(eq(user.emailVerified, true)).get(),
     activeSince(1),
@@ -70,23 +77,22 @@ export async function usageCounts(db: Database, now = Date.now()) {
         ),
       )
       .get(),
-    // Accounts the founding offer is for (app/lib/founding-offer.server.ts), whether or not it is on or over.
+    // Accounts the founding offer is for (app/lib/founding-offer.server.ts), whether or not it is on, or over for them.
     db
       .select({ total: countDistinct(clientPurchase.userId) })
       .from(clientPurchase)
       .innerJoin(user, eq(user.id, clientPurchase.userId))
       .where(
-        and(
-          eq(clientPurchase.sample, false),
-          lte(user.createdAt, new Date(now - FOUNDING_MIN_AGE_MS)),
-          notExists(
-            db
-              .select({ id: purchase.id })
-              .from(purchase)
-              .where(and(eq(purchase.userId, user.id), eq(purchase.productId, FOUNDING_YEAR.id))),
-          ),
-        ),
+        and(eq(clientPurchase.sample, false), lte(user.createdAt, new Date(now - FOUNDING_MIN_AGE_MS)), noFoundingYear),
       )
+      .get(),
+    // Accounts the offer has appeared to, whose 14 days are still running. The payment link can be deactivated at 0, but
+    // only with FOUNDING_OFFER_CLOSING "true": otherwise another account's days can start the next minute.
+    db
+      .select({ total: count() })
+      .from(foundingOffer)
+      .innerJoin(user, eq(user.id, foundingOffer.userId))
+      .where(and(gt(foundingOffer.firstShownAt, new Date(now - FOUNDING_WINDOW_MS)), noFoundingYear))
       .get(),
   ]);
 
@@ -113,5 +119,6 @@ export async function usageCounts(db: Database, now = Date.now()) {
     tables,
     realPurchaseWithin14Days: passMark?.total ?? 0,
     qualifyForFoundingYear: founding?.total ?? 0,
+    openFoundingOffers: openOffers?.total ?? 0,
   };
 }

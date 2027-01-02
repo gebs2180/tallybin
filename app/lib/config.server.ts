@@ -61,6 +61,11 @@ export interface AppConfig {
   earlyAccessBanner: boolean;
   /** The Stripe payment link of the founding-year offer. Undefined: the offer is off, for everyone. */
   foundingOfferUrl: string | undefined;
+  /**
+   * The founding-year offer is closing (FOUNDING_OFFER_CLOSING, "false" by default): accounts already shown it keep
+   * the rest of their 14 days, and it appears to nobody else.
+   */
+  foundingOfferClosing: boolean;
   /** Sends today (UTC) at which the alert addresses get one warning email a day (EMAIL_DAILY_ALERT_AT). */
   emailDailyAlertAt: number;
 }
@@ -109,6 +114,7 @@ const envSchema = z.object({
   TURNSTILE_SECRET_KEY: optionalString,
   SUPPORT_EMAIL: optionalString,
   FOUNDING_OFFER_URL: optionalString,
+  FOUNDING_OFFER_CLOSING: z.enum(["true", "false"]).default("false"),
   MAINTENANCE_BANNER: optionalString,
   EMAIL_DAILY_ALERT_AT: z
     .string()
@@ -287,6 +293,7 @@ export function parseConfig(env: Record<string, unknown>): AppConfig {
     alertEmails: owner.adminEmails,
     supportEmail: vars.SUPPORT_EMAIL?.toLowerCase(),
     foundingOfferUrl: vars.FOUNDING_OFFER_URL,
+    foundingOfferClosing: vars.FOUNDING_OFFER_CLOSING === "true",
     earlyAccessBanner: vars.EARLY_ACCESS_BANNER === "true",
     // Cut, never refused: a banner set during an incident must not take every page down with a config error.
     maintenanceBanner:

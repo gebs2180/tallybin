@@ -17,6 +17,7 @@ import { formText } from "~/lib/forms";
 import { foundingOfferFor } from "~/lib/founding-offer.server";
 import { ClientInput, fieldErrors, formatCents, LIMITS } from "~/lib/ledger";
 import { listClients, listToReturn, utcToday } from "~/lib/ledger.server";
+import { loadedAhead } from "~/lib/page-views.server";
 import { clearSampleData, hasSampleData } from "~/lib/sample-data.server";
 import { log, serializeError } from "~/lib/log.server";
 import { createCheckoutSession, listPurchases } from "~/lib/payments.server";
@@ -35,12 +36,17 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const { db, config } = getApp(context);
   const mine = ownedBy(db, user.id);
   const today = utcToday();
-  const [clients, toReturn, sample, purchases, foundingOfferUrl] = await Promise.all([
+  const [clients, toReturn, sample, purchases, foundingOffer] = await Promise.all([
     listClients(mine),
     listToReturn(mine),
     hasSampleData(mine),
     config.features.checkout ? listPurchases(db, user.id) : Promise.resolve([]),
-    foundingOfferFor(config.foundingOfferUrl, mine, user.createdAt),
+    foundingOfferFor(
+      config.foundingOfferUrl,
+      mine,
+      user.createdAt,
+      !config.foundingOfferClosing && !loadedAhead(request),
+    ),
   ]);
   return {
     user: { name: user.name, email: user.email },
@@ -51,7 +57,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       // The days, not a count of the late ones: "late" is by the organizer's own day, which only the page knows.
       returnByDays: toReturn.flatMap((row) => row.returnBy ?? []),
     },
-    foundingOfferUrl,
+    foundingOffer,
     today,
     purchases,
     product: EXAMPLE_PRODUCT,
@@ -128,7 +134,7 @@ export default function Dashboard({ loaderData, actionData }: Route.ComponentPro
     clients,
     sample,
     toReturn,
-    foundingOfferUrl,
+    foundingOffer,
     today,
     purchases,
     product,
@@ -160,7 +166,7 @@ export default function Dashboard({ loaderData, actionData }: Route.ComponentPro
 
       <ToReturnSummary {...toReturn} serverToday={today} />
 
-      {foundingOfferUrl ? <FoundingOffer url={foundingOfferUrl} /> : null}
+      {foundingOffer ? <FoundingOffer {...foundingOffer} /> : null}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <section aria-labelledby="clients-heading" className="flex flex-col gap-3">

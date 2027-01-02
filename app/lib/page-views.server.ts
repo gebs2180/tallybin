@@ -10,6 +10,12 @@ import { pageView } from "../db/schema";
 import { deleteOldAttempts } from "./rate-limit.server";
 import { trafficSource, type TrafficSource } from "./traffic";
 
+/** Whether a browser is loading the page ahead of time (prefetch or prerender): nobody may ever look at it. */
+export function loadedAhead(request: Request): boolean {
+  const purpose = `${request.headers.get("sec-purpose") ?? ""} ${request.headers.get("purpose") ?? ""}`;
+  return /prefetch|prerender/i.test(purpose);
+}
+
 /** The source to count this request under, or null when it isn't a person viewing the home page. */
 export function countedView(request: Request, response: Response): TrafficSource | null {
   const url = new URL(request.url);
@@ -17,8 +23,7 @@ export function countedView(request: Request, response: Response): TrafficSource
   if (!(response.headers.get("content-type") ?? "").startsWith("text/html")) return null;
   const userAgent = request.headers.get("user-agent") ?? "";
   if (!userAgent || isbot(userAgent) || userAgent.startsWith("smoke-test/")) return null;
-  const purpose = `${request.headers.get("sec-purpose") ?? ""} ${request.headers.get("purpose") ?? ""}`;
-  if (/prefetch|prerender/i.test(purpose)) return null;
+  if (loadedAhead(request)) return null;
   // While public sign-up is off, only the owner has a session: their visits aren't demand.
   if ((request.headers.get("cookie") ?? "").includes("session_token=")) return null;
   return trafficSource(url.searchParams.get("utm_source"));

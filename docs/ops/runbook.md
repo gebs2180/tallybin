@@ -276,6 +276,7 @@ its row, and its lines in the commands, in the same PR.
 | `feedback`           | What they sent through the feedback box                        | `user_id`                               | Yes                                        | Deleted                                                                                   |
 | `note`               | Nothing: the template's example table, which no page uses      | `user_id`                               | Yes                                        | Deleted                                                                                   |
 | `user_activity`      | How many days they used the app, and the last one              | `user_id`                               | Yes                                        | Deleted                                                                                   |
+| `founding_offer`     | When the founding-year offer first appeared to them            | `user_id`                               | Yes                                        | Deleted                                                                                   |
 | `purchase`           | Their payments to us: product, amount, status, Stripe's ids    | `user_id`                               | Yes                                        | Kept, with `user_id` emptied: a payment record with no name or address, to match Stripe's |
 | `waitlist`           | Early-access entry: address, business name, city, answer       | `email`; no link to the account         | Yes, by hand only: the app's file omits it | Deleted                                                                                   |
 | `verification`       | Pending password resets                                        | `value` is the user's id                | No: short-lived secrets                    | Deleted                                                                                   |
@@ -322,6 +323,7 @@ $export = @(
   "SELECT 'feedback' AS data, * FROM feedback WHERE user_id = '$id'"
   "SELECT 'note' AS data, * FROM note WHERE user_id = '$id'"
   "SELECT 'user_activity' AS data, * FROM user_activity WHERE user_id = '$id'"
+  "SELECT 'founding_offer' AS data, * FROM founding_offer WHERE user_id = '$id'"
   "SELECT 'purchase' AS data, * FROM purchase WHERE user_id = '$id'"
   "SELECT 'waitlist' AS data, * FROM waitlist WHERE email = '$q'"
 ) -join "; "
@@ -368,6 +370,7 @@ early-access entry included. Then only steps 6 and 7 are left. By hand:
      "(SELECT count(*) FROM feedback WHERE user_id = '$id') AS feedback"
      "(SELECT count(*) FROM note WHERE user_id = '$id') AS note"
      "(SELECT count(*) FROM user_activity WHERE user_id = '$id') AS user_activity"
+     "(SELECT count(*) FROM founding_offer WHERE user_id = '$id') AS founding_offer"
      "(SELECT count(*) FROM purchase WHERE user_id = '$id') AS purchase"
      "(SELECT count(*) FROM waitlist WHERE email = '$q') AS waitlist"
      "(SELECT count(*) FROM verification WHERE value = '$id') AS verification"
@@ -394,6 +397,7 @@ early-access entry included. Then only steps 6 and 7 are left. By hand:
      "DELETE FROM feedback WHERE user_id = '$id'"
      "DELETE FROM note WHERE user_id = '$id'"
      "DELETE FROM user_activity WHERE user_id = '$id'"
+     "DELETE FROM founding_offer WHERE user_id = '$id'"
      "UPDATE purchase SET user_id = NULL WHERE user_id = '$id'"
      "DELETE FROM user WHERE id = '$id'"
    ) -join "; "
