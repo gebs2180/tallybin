@@ -4,6 +4,7 @@ import { data, redirect } from "react-router";
 import { AuthLayout } from "~/components/auth-layout";
 import { FormAlert } from "~/components/form-alert";
 import { TextLink } from "~/components/text-link";
+import { WhoRunsThis } from "~/components/who-runs-this";
 import { Button } from "~/components/ui/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
@@ -51,12 +52,14 @@ type State =
 export default function SignUp({ loaderData }: Route.ComponentProps) {
   const { redirectTo, invite, minPasswordLength, maxPasswordLength } = loaderData;
   const [state, setState] = useState<State>({ status: "idle" });
+  const [passwordShown, setPasswordShown] = useState(false);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const email = formText(form, "email").trim();
     setState({ status: "submitting" });
+    setPasswordShown(false);
     const { error } = await getAuthClient().signUp.email({
       name: formText(form, "name").trim(),
       email,
@@ -73,7 +76,7 @@ export default function SignUp({ loaderData }: Route.ComponentProps) {
   }
 
   if (state.status === "sent") {
-    return <CheckYourEmail email={state.email} redirectTo={redirectTo} />;
+    return <CheckYourEmail email={state.email} redirectTo={redirectTo} byInvite={invite !== null} />;
   }
 
   const submitting = state.status === "submitting";
@@ -82,13 +85,17 @@ export default function SignUp({ loaderData }: Route.ComponentProps) {
       title="Create an account"
       description={
         invite !== null
-          ? `${site.name} is open by invite. Sign up with your email address and your invite code.`
+          ? `${site.name} is open by invite. It tracks what you buy for each client and what still has to go back. Your account starts with sample data, so you can look around before adding your own.`
           : `Sign up for ${site.name} with your email address.`
       }
       footer={
-        <p>
-          Already have an account? <TextLink to={withRedirectTo("/sign-in", redirectTo)}>Sign in</TextLink>
-        </p>
+        <>
+          <p>
+            Already have an account? <TextLink to={withRedirectTo("/sign-in", redirectTo)}>Sign in</TextLink>
+          </p>
+          {/* An invited person was written to by a stranger: say who that is. */}
+          {invite !== null ? <WhoRunsThis /> : null}
+        </>
       }
     >
       {/* method="post" so that, if scripts fail to load, a submit never puts the password in the URL. */}
@@ -112,7 +119,9 @@ export default function SignUp({ loaderData }: Route.ComponentProps) {
                 spellCheck={false}
                 aria-describedby="invite-hint"
               />
-              <FieldDescription id="invite-hint">It&apos;s in the link you were sent.</FieldDescription>
+              <FieldDescription id="invite-hint">
+                {invite ? "Filled in from your link. Leave it as it is." : <>It&apos;s in the link you were sent.</>}
+              </FieldDescription>
             </Field>
           ) : null}
           <Field>
@@ -123,18 +132,31 @@ export default function SignUp({ loaderData }: Route.ComponentProps) {
             <FieldLabel htmlFor="email">Email</FieldLabel>
             <Input id="email" name="email" type="email" autoComplete="email" required spellCheck={false} />
           </Field>
-          <Field>
+          <Field className="relative">
             <FieldLabel htmlFor="password">Password</FieldLabel>
             <Input
               id="password"
               name="password"
-              type="password"
+              type={passwordShown ? "text" : "password"}
               autoComplete="new-password"
+              // While shown it is a text field: keep a phone from capitalizing or correcting what is typed.
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               required
               minLength={minPasswordLength}
               maxLength={maxPasswordLength}
               aria-describedby="password-hint"
             />
+            {/* After the input, so Tab from Email still reaches the password first; drawn level with the label. */}
+            <Button
+              type="button"
+              variant="link"
+              className="absolute -top-2 right-0 w-auto! px-0"
+              onClick={() => setPasswordShown(!passwordShown)}
+            >
+              {passwordShown ? "Hide password" : "Show password"}
+            </Button>
             <FieldDescription id="password-hint">
               At least {minPasswordLength} characters. A short sentence is easy to remember.
             </FieldDescription>
@@ -161,7 +183,7 @@ export default function SignUp({ loaderData }: Route.ComponentProps) {
 
 type ResendState = { status: "idle" | "sending" | "sent" } | { status: "error"; message: string };
 
-function CheckYourEmail({ email, redirectTo }: { email: string; redirectTo: string }) {
+function CheckYourEmail({ email, redirectTo, byInvite }: { email: string; redirectTo: string; byInvite: boolean }) {
   const [resend, setResend] = useState<ResendState>({ status: "idle" });
 
   async function onResend() {
@@ -203,6 +225,12 @@ function CheckYourEmail({ email, redirectTo }: { email: string; redirectTo: stri
             </Button>
           </>
         )}
+        {/* The invite was used when the account was made, so a one-use link won't work for a second try. */}
+        {byInvite ? (
+          <p className="text-sm text-muted-foreground">
+            Wrong address? An invite link usually works once, so ask the person who sent yours for a new one.
+          </p>
+        ) : null}
       </div>
     </AuthLayout>
   );

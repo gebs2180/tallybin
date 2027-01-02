@@ -33,7 +33,8 @@ function layout(options: { heading: string; intro: string; action: string; url: 
 }
 
 export function verificationEmail({ appName, url }: { appName: string; url: string }): EmailContent {
-  const intro = `Confirm your email address to finish creating your ${appName} account.`;
+  // The link finishes in one step only in the browser that signed up (email-confirmation.server.ts).
+  const intro = `Confirm your email address to finish creating your ${appName} account. Open the link in the browser where you signed up. In any other, you'll be asked to choose your password again.`;
   const outro = "The link expires in 1 hour. If you didn't sign up, ignore this email.";
   return {
     subject: `Confirm your email for ${appName}`,
@@ -56,7 +57,7 @@ export function welcomeEmail({
   /** Whether replies reach someone (SUPPORT_EMAIL is set). */
   canReply: boolean;
 }): EmailContent {
-  const intro = `Your ${appName} account is ready. Everything you add is yours: you can download it or delete it from your account page at any time.`;
+  const intro = `Your ${appName} account is ready. To start, add a client (a nickname is fine), then log one thing you bought for them. Everything you add is yours: you can download it or delete it from your account page at any time.`;
   const outro = `${canReply ? "Something not working, or missing? Reply to this email. " : ""}You're getting this because you created an account with this address.`;
   return {
     subject: `Welcome to ${appName}`,
