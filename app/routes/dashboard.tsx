@@ -17,6 +17,7 @@ import { formText } from "~/lib/forms";
 import { foundingOfferFor } from "~/lib/founding-offer.server";
 import { ClientInput, fieldErrors, formatCents, LIMITS } from "~/lib/ledger";
 import { listClients, listToReturn, utcToday } from "~/lib/ledger.server";
+import { loadedAhead } from "~/lib/page-views.server";
 import { clearSampleData, hasSampleData } from "~/lib/sample-data.server";
 import { log, serializeError } from "~/lib/log.server";
 import { createCheckoutSession, listPurchases } from "~/lib/payments.server";
@@ -40,7 +41,12 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     listToReturn(mine),
     hasSampleData(mine),
     config.features.checkout ? listPurchases(db, user.id) : Promise.resolve([]),
-    foundingOfferFor(config.foundingOfferUrl, mine, user.createdAt),
+    foundingOfferFor(
+      config.foundingOfferUrl,
+      mine,
+      user.createdAt,
+      !config.foundingOfferClosing && !loadedAhead(request),
+    ),
   ]);
   return {
     user: { name: user.name, email: user.email },

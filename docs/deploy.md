@@ -279,6 +279,15 @@ restart anyone's days. `/admin` counts the accounts that qualify, whether the of
 
 Before turning it on, the privacy page has to say this moment is stored (the wording is Zach's).
 
+To end the offer without taking back a date someone was given:
+
+1. Set `FOUNDING_OFFER_CLOSING` to `"true"` and leave `FOUNDING_OFFER_URL` as it is. Accounts already shown the offer
+   keep the rest of their 14 days, and it appears to nobody else.
+2. Wait until `/admin` shows 0 for "Founding offers open now": 14 days at most.
+3. Deactivate the payment link in Stripe, then set `FOUNDING_OFFER_URL` to `""`.
+
+Setting `FOUNDING_OFFER_URL` to `""` first hides the card from everyone at once, including accounts with days left.
+
 A payment link's sale never reaches the app, so record each one by hand. The command asks for the account's email and
 the payment's id in Stripe (it starts with `pi_`), and neither is logged or put on a command line:
 

@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 
 import type { OwnedQueries } from "../db/owned.server";
 import { clientPurchase, foundingOffer, purchase } from "../db/schema";
+import { reportError } from "./observability.server";
 import { FOUNDING_YEAR } from "./products";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -40,11 +41,13 @@ function endInWords(endsAt: number): string {
  *
  * The 14 days start the first time this returns an offer, never before the card could be seen. That moment is stored
  * once per account and never changed, so deleting purchases or turning the offer off and on doesn't restart or move it.
+ * `mayStart` false: an account already shown the offer keeps its days, and no account's days start.
  */
 export async function foundingOfferFor(
   url: string | undefined,
   mine: OwnedQueries,
   accountCreatedAt: Date,
+  mayStart: boolean,
   now = Date.now(),
 ): Promise<OpenFoundingOffer | null> {
   if (!url || now - accountCreatedAt.getTime() < FOUNDING_MIN_AGE_MS) return null;
@@ -58,9 +61,16 @@ export async function foundingOfferFor(
 
   let shown = earlier;
   if (!shown) {
-    // Two tabs can get here together: the first row stays, and both read it back.
-    await mine.insert(foundingOffer, { firstShownAt: new Date(now) }).onConflictDoNothing();
-    shown = await firstShown();
+    if (!mayStart) return null;
+    try {
+      // Two tabs can get here together: the first row stays, and both read it back.
+      await mine.insert(foundingOffer, { firstShownAt: new Date(now) }).onConflictDoNothing();
+      shown = await firstShown();
+    } catch (error) {
+      // No card without its closing time, but the client list still loads. The next visit tries again.
+      reportError(error, { during: "founding_offer.first_shown" });
+      return null;
+    }
   }
   if (!shown) return null;
   const endsAt = shown.at.getTime() + FOUNDING_WINDOW_MS;

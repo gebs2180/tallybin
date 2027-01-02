@@ -78,6 +78,7 @@ async function seed(name: string) {
   await db.insert(schema.feedback).values({ body: name, ...own });
   await db.insert(schema.note).values({ body: name, ...own });
   await db.insert(schema.userActivity).values({ activeDays: 1, lastActiveDay: "2027-01-01", ...own });
+  await db.insert(schema.foundingOffer).values({ firstShownAt: new Date(), ...own });
   await db.insert(schema.purchase).values({ id: `cs_${name}`, productId: "example", ...own });
   await db.insert(schema.waitlist).values({ email, utmSource: "none" });
   await db.insert(schema.verification).values({ id: `v-${name}`, identifier: `reset-${name}`, value: id, expiresAt });

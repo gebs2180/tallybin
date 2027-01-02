@@ -86,7 +86,8 @@ export async function usageCounts(db: Database, now = Date.now()) {
         and(eq(clientPurchase.sample, false), lte(user.createdAt, new Date(now - FOUNDING_MIN_AGE_MS)), noFoundingYear),
       )
       .get(),
-    // Accounts the offer has appeared to, whose 14 days are still running: at 0, the payment link can be deactivated.
+    // Accounts the offer has appeared to, whose 14 days are still running. The payment link can be deactivated at 0, but
+    // only with FOUNDING_OFFER_CLOSING "true": otherwise another account's days can start the next minute.
     db
       .select({ total: count() })
       .from(foundingOffer)

@@ -63,17 +63,21 @@ const addFoundingRow = (userId: string, status: "pending" | "paid" | "refunded" 
     });
 
 /** Checkout is off, as it ships: with it on, the dashboard also lists purchases with their prices. */
-const load = (cookie: string, url: string) =>
-  dashboard.loader(
-    routeArgs(
-      get("/dashboard", cookie),
-      createAppContext(testEnv({ FOUNDING_OFFER_URL: url, CHECKOUT_ENABLED: "false" })).context,
-    ),
-  );
+function load(cookie: string, url: string, { closing = false, headers = {} }: LoadOptions = {}) {
+  const request = get("/dashboard", cookie);
+  for (const [name, value] of Object.entries(headers)) request.headers.set(name, value);
+  const vars = { FOUNDING_OFFER_URL: url, FOUNDING_OFFER_CLOSING: String(closing), CHECKOUT_ENABLED: "false" };
+  return dashboard.loader(routeArgs(request, createAppContext(testEnv(vars)).context));
+}
+interface LoadOptions {
+  /** FOUNDING_OFFER_CLOSING */
+  closing?: boolean;
+  headers?: Record<string, string>;
+}
 
 /** The dashboard as the server sends it to this account. */
-async function pageFor(cookie: string, url = URL_SET): Promise<string> {
-  const loaderData = await load(cookie, url);
+async function pageFor(cookie: string, url = URL_SET, options?: LoadOptions): Promise<string> {
+  const loaderData = await load(cookie, url, options);
   const Stub = createRoutesStub([{ id: "dashboard", path: "/dashboard", Component: dashboard.default as never }]);
   return renderToString(
     <Stub initialEntries={["/dashboard"]} hydrationData={{ loaderData: { dashboard: loaderData } }} />,
@@ -224,6 +228,48 @@ describe("each account's 14 days", () => {
     const pages = await Promise.all(Array.from({ length: 5 }, () => pageFor(someone.cookie)));
     for (const page of pages) expect(page).toContain(END);
     expect(await firstShown(someone.id)).toEqual([NOW]);
+  });
+
+  it.each([{ "Sec-Purpose": "prefetch;prerender" }, { "Sec-Purpose": "prefetch" }, { Purpose: "prefetch" }] as Record<
+    string,
+    string
+  >[])("don't start when a browser loads the page ahead of time: %o", async (headers) => {
+    const someone = await newAccount({ ageMs: 8 * DAY });
+    expect(await pageFor(someone.cookie, URL_SET, { headers })).not.toContain("$99");
+    expect(await firstShown(someone.id)).toEqual([]);
+    setNow(NOW + 10 * DAY);
+    expect(await pageFor(someone.cookie)).toContain("open to you until February 8, 2027, 7:00 AM Eastern.");
+    // Days already running show on a page loaded ahead too: the person may well open it.
+    expect(await pageFor(someone.cookie, URL_SET, { headers })).toContain(HEADING);
+  });
+
+  it("run to their end while the offer is closing, and start for nobody else", async () => {
+    const shown = await newAccount({ ageMs: 8 * DAY });
+    const notShown = await newAccount({ ageMs: 8 * DAY });
+    await pageFor(shown.cookie);
+    setNow(NOW + 14 * DAY - 1);
+    expect(await pageFor(shown.cookie, URL_SET, { closing: true })).toContain(END);
+    expect(await pageFor(notShown.cookie, URL_SET, { closing: true })).not.toContain("$99");
+    expect(await firstShown(notShown.id)).toEqual([]);
+    setNow(NOW + 14 * DAY);
+    expect(await pageFor(shown.cookie, URL_SET, { closing: true })).not.toContain("$99");
+  });
+
+  it("don't start when the first showing can't be stored, and the client list still loads", async () => {
+    const someone = await newAccount({ ageMs: 8 * DAY });
+    const { DB } = createAppContext().app.env;
+    await DB.exec(
+      "CREATE TRIGGER refuse_offer BEFORE INSERT ON founding_offer BEGIN SELECT RAISE(ABORT, 'refused'); END",
+    );
+    try {
+      const page = await pageFor(someone.cookie);
+      expect(page).toContain("Maple Street");
+      expect(page).not.toContain("$99");
+    } finally {
+      await DB.exec("DROP TRIGGER refuse_offer");
+    }
+    setNow(NOW + 3 * DAY);
+    expect(await pageFor(someone.cookie)).toContain("open to you until February 1, 2027, 7:00 AM Eastern.");
   });
 
   it("don't start for an account that already has a founding year", async () => {
