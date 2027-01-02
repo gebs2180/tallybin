@@ -20,7 +20,8 @@ switches are read from the preview environment in `wrangler.jsonc`, so changing 
 
 Journeys are in `e2e/journeys/`: first-sign-in (invite, email confirmation, the sample client),
 confirm-elsewhere (the confirmation link in another browser), invite, sign-in, first-use (what a
-first-time organizer is told, and what the purchase form resets), ledger (clients, purchases, returned,
+first-time organizer is told, and what the purchase form resets), new-client-jump (the link to the new-client form on a
+phone), ledger (clients, purchases, returned,
 invoiced, totals), sample, cards, export, delete-account, isolation, checkout-off and worst-case. The harness is `e2e/fixtures.ts` and `e2e/harness/`, the same as the template's; `e2e/ledger.ts` seeds
 ledger rows.
 

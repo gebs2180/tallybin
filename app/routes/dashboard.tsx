@@ -161,6 +161,10 @@ export default function Dashboard({ loaderData, actionData }: Route.ComponentPro
             months start the day {site.name} becomes a paid app; it’s free until then.
           </p>
         ) : null}
+        {/* Below lg the form comes after every client, so this jumps to it. A plain link, so the browser moves focus. */}
+        <Button asChild variant="outline" size="lg" className="mt-2 self-start lg:hidden">
+          <a href="#client-label">New client</a>
+        </Button>
       </header>
 
       {sample ? <SampleNotice /> : null}
