@@ -79,6 +79,13 @@ export default function Home({ loaderData, actionData }: Route.ComponentProps) {
         <Button asChild size="lg" variant="outline">
           <a href="#waitlist">Go to the early-access list</a>
         </Button>
+        {/* In invite mode the header has no "Sign in" link, and people with an account do come back by this page. */}
+        <p>
+          Already have an account?{" "}
+          <Link to="/sign-in" className="font-medium text-primary underline underline-offset-4">
+            Sign in
+          </Link>
+        </p>
       </section>
 
       <section className="flex flex-col gap-4" aria-labelledby="steps-heading">
