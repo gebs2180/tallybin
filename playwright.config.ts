@@ -34,7 +34,8 @@ export default defineConfig({
     locale: "en-US",
   },
   projects: [
-    { name: "invite", use: { ...mobile, baseURL: appUrl("invite") } },
+    // Every journey but the paid year's, which needs a PAID_FROM.
+    { name: "invite", testIgnore: /paid-year\.spec\.ts$/, use: { ...mobile, baseURL: appUrl("invite") } },
     // One desktop run of the first sign-in and worst-case journeys.
     {
       name: "invite-desktop",
@@ -47,6 +48,8 @@ export default defineConfig({
       testMatch: /founding-offer\.spec\.ts$/,
       use: { ...mobile, baseURL: appUrl("founding") },
     },
+    // A day after Bowerkeep became a paid app.
+    { name: "paid", testMatch: /paid-year\.spec\.ts$/, use: { ...mobile, baseURL: appUrl("paid") } },
   ],
   webServer: [
     {

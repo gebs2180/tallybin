@@ -42,6 +42,9 @@
     // "true" ends the offer without cutting anyone short: accounts already shown it keep their 14 days, no one else
     // gets it (docs/deploy.md, 7b).
     "FOUNDING_OFFER_CLOSING": "false",
+    // The day the app becomes a paid app, e.g. "2027-03-15" (midnight Eastern). Empty: no day is set, and nothing about
+    // paying applies to anyone. Setting it emails every account: read docs/deploy.md, 7c, first (Zach's decision).
+    "PAID_FROM": "",
     // The Turnstile widget's site key (public, not a secret). Empty only when TURNSTILE_SECRET_KEY is empty too.
     "TURNSTILE_SITE_KEY": "",
     // Reply-To on the app's email and the contact address in the page footer ("" turns both off). Who reads it and
@@ -121,6 +124,9 @@
         // "true" ends the offer without cutting anyone short: accounts already shown it keep their 14 days, no one else
         // gets it (docs/deploy.md, 7b).
         "FOUNDING_OFFER_CLOSING": "false",
+        // The day the app becomes a paid app, e.g. "2027-03-15" (midnight Eastern). Empty: no day is set, and nothing about
+        // paying applies to anyone. Setting it emails every account: read docs/deploy.md, 7c, first (Zach's decision).
+        "PAID_FROM": "",
         // The Turnstile widget's site key (public, not a secret). Empty only when TURNSTILE_SECRET_KEY is empty too.
         "TURNSTILE_SITE_KEY": "0x4AAAAAAGnCBuhhTzSViu2c",
         // Reply-To on the app's email and the contact address in the page footer ("" turns both off).
@@ -188,6 +194,9 @@
         // "true" ends the offer without cutting anyone short: accounts already shown it keep their 14 days, no one else
         // gets it (docs/deploy.md, 7b).
         "FOUNDING_OFFER_CLOSING": "false",
+        // The day the app becomes a paid app, e.g. "2027-03-15" (midnight Eastern). Empty: no day is set, and nothing about
+        // paying applies to anyone. Setting it emails every account: read docs/deploy.md, 7c, first (Zach's decision).
+        "PAID_FROM": "",
         // The Turnstile widget's site key (public, not a secret). Empty only when TURNSTILE_SECRET_KEY is empty too.
         "TURNSTILE_SITE_KEY": "",
         // Reply-To on the app's email and the contact address in the page footer ("" turns both off).

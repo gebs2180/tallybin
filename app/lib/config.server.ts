@@ -6,6 +6,8 @@
  */
 import { z } from "zod";
 
+import { parseEasternDay } from "./eastern-time";
+import { log } from "./log.server";
 import { type MailBinding, SENDER_DOMAIN } from "./mail-binding";
 
 export type AppEnvName = "local" | "preview" | "production";
@@ -66,6 +68,13 @@ export interface AppConfig {
    * the rest of their 14 days, and it appears to nobody else.
    */
   foundingOfferClosing: boolean;
+  /**
+   * The day the app becomes a paid app (PAID_FROM, "YYYY-MM-DD", read as midnight Eastern). Undefined: no day is set,
+   * so no year runs, nobody is limited and no notice goes out (app/lib/paid-year.server.ts).
+   */
+  paidFrom: Date | undefined;
+  /** Why PAID_FROM was ignored. Either way the app runs, and the rules stay off. */
+  paidFromProblem: "missing" | "malformed" | undefined;
   /** Sends today (UTC) at which the alert addresses get one warning email a day (EMAIL_DAILY_ALERT_AT). */
   emailDailyAlertAt: number;
 }
@@ -199,6 +208,18 @@ export function isLocalHostname(hostname: string): boolean {
   );
 }
 
+/**
+ * PAID_FROM, read outside the schema: a wrong value turns the paid rules off, and must never stop the app from
+ * starting. "" is off on purpose. A year before 2027 is a typo: the app didn't exist.
+ */
+function parsePaidFrom(raw: unknown): Pick<AppConfig, "paidFrom" | "paidFromProblem"> {
+  if (raw === undefined) return { paidFrom: undefined, paidFromProblem: "missing" };
+  if (raw === "") return { paidFrom: undefined, paidFromProblem: undefined };
+  const day = typeof raw === "string" ? parseEasternDay(raw) : undefined;
+  if (!day || day.getTime() < Date.UTC(2027, 0, 1)) return { paidFrom: undefined, paidFromProblem: "malformed" };
+  return { paidFrom: day, paidFromProblem: undefined };
+}
+
 /** Validates the Worker's env. Throws ConfigError listing every problem. Pure: no I/O, no logging. */
 export function parseConfig(env: Record<string, unknown>): AppConfig {
   const parsed = envSchema.safeParse(env);
@@ -294,6 +315,7 @@ export function parseConfig(env: Record<string, unknown>): AppConfig {
     supportEmail: vars.SUPPORT_EMAIL?.toLowerCase(),
     foundingOfferUrl: vars.FOUNDING_OFFER_URL,
     foundingOfferClosing: vars.FOUNDING_OFFER_CLOSING === "true",
+    ...parsePaidFrom(env.PAID_FROM),
     earlyAccessBanner: vars.EARLY_ACCESS_BANNER === "true",
     // Cut, never refused: a banner set during an incident must not take every page down with a config error.
     maintenanceBanner:
@@ -345,5 +367,7 @@ export function loadConfig(env: object): AppConfig {
   if (cached) return cached;
   const config = parseConfig(env as Record<string, unknown>);
   cache.set(env, config);
+  // Once per isolate. The value stays out of the logs, like every setting's.
+  if (config.paidFromProblem) log.warn("config.paid_from_ignored", { problem: config.paidFromProblem });
   return config;
 }

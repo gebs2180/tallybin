@@ -16,12 +16,13 @@
 import { eq, getTableName, is, sql } from "drizzle-orm";
 import { getTableConfig, type SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { ownedBy, USER_OWNED_TABLES, type OwnedTable, type UserOwnedTableName } from "~/db/owned.server";
 import * as schema from "~/db/schema";
 import { utcDay } from "~/lib/activity.server";
-import { card, clientPurchase, user } from "~/db/schema";
+import { card, clientPurchase, session, user } from "~/db/schema";
+import * as accountPage from "~/routes/account";
 import * as exportCsv from "~/routes/account.export-csv";
 import * as cards from "~/routes/cards";
 import * as checkoutSuccess from "~/routes/checkout-success";
@@ -58,6 +59,8 @@ const SYSTEM_MODULES = new Set([
   "/app/lib/activity.server.ts",
   // Owner-only counts across all users: no row content, no ids from the request.
   "/app/lib/usage.server.ts",
+  // The daily emails about paying, to every account. Each email's words come from that account's own rows.
+  "/app/lib/paid-notices.server.ts",
 ]);
 
 /** Tables that reference `user.id` but belong to Better Auth, which scopes them itself. */
@@ -250,6 +253,28 @@ const TABLES: { [K in UserOwnedTableName]: TableCase<(typeof USER_OWNED_TABLES)[
       const { context } = createAppContext(testEnv({ FOUNDING_OFFER_URL: "https://buy.stripe.com/test_abc" }));
       const page = await dashboard.loader(routeArgs(get("/dashboard", bob.cookie), context));
       expect(page.foundingOffer).toBeNull();
+    },
+  },
+  billingNotice: {
+    row: (userId) => ({ id: crypto.randomUUID(), userId, kind: "paid-from", sentAt: new Date("2027-01-10T12:00:00Z") }),
+    change: { sentAt: new Date("2027-01-20T12:00:00Z") },
+    async routes({ alice, bob }) {
+      // A was told long ago, B never: A's notice limits A only.
+      const { context } = createAppContext(testEnv({ PAID_FROM: "2027-01-01" }));
+      vi.useFakeTimers({ now: Date.parse("2027-01-10T12:00:00Z") + 31 * 24 * 60 * 60 * 1000, toFake: ["Date"] });
+      try {
+        for (const { id } of [alice, bob]) {
+          await createAppContext()
+            .app.db.update(session)
+            .set({ expiresAt: new Date(Date.now() + 1000 * 60 * 60) })
+            .where(eq(session.userId, id));
+        }
+        const limited = async (cookie: string) =>
+          (await accountPage.loader(routeArgs(get("/account", cookie), context))).limited !== null;
+        expect([await limited(alice.cookie), await limited(bob.cookie)]).toEqual([true, false]);
+      } finally {
+        vi.useRealTimers();
+      }
     },
   },
 };

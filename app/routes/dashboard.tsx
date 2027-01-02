@@ -21,6 +21,7 @@ import { loadedAhead } from "~/lib/page-views.server";
 import { clearSampleData, hasSampleData } from "~/lib/sample-data.server";
 import { log, serializeError } from "~/lib/log.server";
 import { createCheckoutSession, hasPaidPurchase, listPurchases } from "~/lib/payments.server";
+import { requireLedgerWrites } from "~/lib/paid-year.server";
 import { EXAMPLE_PRODUCT, findProduct, formatPrice, FOUNDING_YEAR, productName } from "~/lib/products";
 import { site } from "~/lib/site";
 import { createStripe } from "~/lib/stripe.server";
@@ -50,7 +51,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   ]);
   return {
     user: { name: user.name, email: user.email },
-    foundingMember: await hasPaidPurchase(db, user.id, FOUNDING_YEAR.id),
+    // "Your 12 months start the day it becomes a paid app" is for while no day is set. Then the account page has the dates.
+    foundingMember: !config.paidFrom && (await hasPaidPurchase(db, user.id, FOUNDING_YEAR.id)),
     clients,
     sample,
     toReturn: {
@@ -76,6 +78,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 
   switch (form.get("intent")) {
     case "add-client": {
+      await requireLedgerWrites(getApp(context), user.id);
       const parsed = ClientInput.safeParse({ label: formText(form, "label"), project: formText(form, "project") });
       if (!parsed.success) {
         return data({ intent: "add-client", errors: fieldErrors(parsed.error), error: null }, { status: 400 });
@@ -85,6 +88,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       throw redirect(`/clients/${id}`, 303);
     }
     case "clear-sample": {
+      await requireLedgerWrites(getApp(context), user.id);
       await clearSampleData(db, user.id);
       return { intent: "clear-sample", errors: {}, error: null };
     }

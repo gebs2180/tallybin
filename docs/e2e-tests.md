@@ -21,7 +21,8 @@ switches are read from the preview environment in `wrangler.jsonc`, so changing 
 Journeys are in `e2e/journeys/`: first-sign-in (invite, email confirmation, the sample client),
 confirm-elsewhere (the confirmation link in another browser), invite, sign-in, first-use (what a
 first-time organizer is told, and what the purchase form resets), ledger (clients, purchases, returned,
-invoiced, totals), sample, cards, export, delete-account, isolation, checkout-off and worst-case. The harness is `e2e/fixtures.ts` and `e2e/harness/`, the same as the template's; `e2e/ledger.ts` seeds
+invoiced, totals), sample, cards, export, delete-account, isolation, checkout-off, worst-case and paid-year (after
+`PAID_FROM`, on its own app server: `PAID_FROM` is empty for all the others). The harness is `e2e/fixtures.ts` and `e2e/harness/`, the same as the template's; `e2e/ledger.ts` seeds
 ledger rows.
 
 - **Nothing leaves the computer.** The build uses a test-only Worker entry (`e2e/harness/worker.ts`, through

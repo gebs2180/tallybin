@@ -15,8 +15,9 @@ export function scheduled(controller: ScheduledController, env: Env, ctx: Execut
     withLogContext({ requestId: crypto.randomUUID(), method: "CRON", path: controller.cron }, async () => {
       try {
         const config = loadConfig(env);
-        app = getAlertContext({ config, db: createDb(env.DB) });
-        await runScheduledJobs(app, controller.cron, controller.scheduledTime);
+        const db = createDb(env.DB);
+        app = getAlertContext({ config, db });
+        await runScheduledJobs({ config, db }, controller.cron, controller.scheduledTime);
       } catch (error) {
         reportError(error, { phase: "cron", cron: controller.cron });
         if (app) await reportFailure(app, { source: "cron", key: controller.cron, error }, controller.scheduledTime);

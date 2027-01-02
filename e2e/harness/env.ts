@@ -18,12 +18,13 @@ export const FAKES_ORIGIN = `http://127.0.0.1:${FAKES_PORT}`;
 /**
  * App servers, run as early-access users get them: by invite, checkout off, the early-access banner on. Those
  * switches are read from the preview environment in wrangler.jsonc (previewSwitches, below), so a change to one
- * there reaches the journeys. `founding` is the same with the founding offer on, for its one journey. Not 5173, so
- * a dev server can stay up during a run.
+ * there reaches the journeys. `founding` is the same with the founding offer on, and `paid` the same a day after
+ * Bowerkeep became a paid app, each for its own journeys. Not 5173, so a dev server can stay up during a run.
  */
 export const APPS = {
   invite: { port: 5182 },
   founding: { port: 5183 },
+  paid: { port: 5184 },
 } as const satisfies Record<string, { port: number }>;
 export type AppName = keyof typeof APPS;
 
@@ -47,6 +48,13 @@ export const FOUNDING_OFFER_URL = "https://buy.stripe.com/test_e2eFoundingYear";
  * made during a run never is. No client, no sample data.
  */
 export const WEEK_OLD = { email: "week-old@e2e.test", password: "e2e-week-old-local-password" } as const;
+
+/** The day Bowerkeep became a paid app in the `paid` app: yesterday. */
+export const PAID_FROM = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+/** Two accounts in every database: one told 40 days ago, without a year, and one that paid for the founding year. */
+export const PAID_WITHOUT_YEAR = { email: "no-year@e2e.test", password: "e2e-no-year-local-password" } as const;
+export const PAID_MEMBER = { email: "member@e2e.test", password: "e2e-member-local-password" } as const;
 
 /**
  * An invite code written to the local database before the server starts, so tests that only need an account in
@@ -98,5 +106,6 @@ export function appVars(app: AppName): Record<string, string> {
     ...previewSwitches(),
     FOUNDING_OFFER_URL: app === "founding" ? FOUNDING_OFFER_URL : "",
     FOUNDING_OFFER_CLOSING: "false",
+    PAID_FROM: app === "paid" ? PAID_FROM : "",
   };
 }

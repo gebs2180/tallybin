@@ -44,6 +44,10 @@ interface TableInfo {
   onePerUser: boolean;
 }
 
+/** Columns given unique values because a unique index over several columns includes them. */
+const madeUnique = new Set<SQLiteColumn>();
+const isUnique = (column: SQLiteColumn) => column.isUnique || madeUnique.has(column);
+
 function tableInfo(name: string, table: OwnedTable): TableInfo {
   const columns = getTableColumns(table) as Record<string, SQLiteColumn>;
   const keyOf = (column: SQLiteColumn) => {
@@ -53,8 +57,17 @@ function tableInfo(name: string, table: OwnedTable): TableInfo {
   };
   const config = getTableConfig(table);
   if (!("id" in columns)) throw new Error(`${name} needs an id primary key`);
-  if (config.uniqueConstraints.length > 0 || config.indexes.some((index) => index.config.unique)) {
+  if (config.uniqueConstraints.length > 0) {
     throw new Error(`${name} has a unique constraint over several columns: teach this test to generate rows for it`);
+  }
+  // A unique index over several columns holds once one of its text columns is unique on its own.
+  for (const { config: index } of config.indexes.filter((candidate) => candidate.config.unique)) {
+    const text = index.columns.find((column) => {
+      const own = Object.values(columns).find((candidate) => candidate === column);
+      return own && own !== columns.userId && own !== columns.id && own.dataType === "string";
+    });
+    if (!text) throw new Error(`${name}: no text column to make the unique index ${index.name} hold`);
+    madeUnique.add(text as SQLiteColumn);
   }
 
   const parents: TableInfo["parents"] = [];
@@ -76,7 +89,7 @@ function tableInfo(name: string, table: OwnedTable): TableInfo {
     columns,
     parents,
     valueKeys,
-    changeKeys: valueKeys.filter((key) => !columns[key]!.isUnique),
+    changeKeys: valueKeys.filter((key) => !isUnique(columns[key]!)),
     onePerUser: columns.userId!.isUnique,
   };
 }
@@ -117,7 +130,7 @@ function valueOf(column: SQLiteColumn): fc.Arbitrary<unknown> {
     value = fc.integer({ min: 946_684_800, max: 4_102_444_800 }).map((seconds) => new Date(seconds * 1000));
   } else throw new Error(`column ${column.name}: no generator for ${column.dataType} (${column.columnType})`);
 
-  if (column.isUnique) {
+  if (isUnique(column)) {
     if (column.dataType !== "string") throw new Error(`column ${column.name}: only text columns can be unique here`);
     return value.map((text) => `${String(text)}#${++uniqueCount}`);
   }

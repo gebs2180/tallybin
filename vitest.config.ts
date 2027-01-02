@@ -25,6 +25,7 @@ const TEST_VARS = {
   EARLY_ACCESS_BANNER: "false",
   FOUNDING_OFFER_URL: "",
   FOUNDING_OFFER_CLOSING: "false",
+  PAID_FROM: "",
   TURNSTILE_SITE_KEY: "",
 };
 

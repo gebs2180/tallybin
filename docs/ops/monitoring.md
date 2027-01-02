@@ -96,7 +96,8 @@ app's 50 emails a day. Every failure is recorded in `ops_failure` (kept 7 days) 
 
 The summary runs on the Cron Trigger `0 8 * * *` in every environment. Cron Triggers are limited per account (5 on
 Workers Free), each environment's schedules counted separately: check the count before adding one. Locally, with
-`npm run dev` running, open `http://localhost:5173/cdn-cgi/handler/scheduled?cron=0+8+*+*+*`.
+`npm run dev` running, open `http://localhost:5173/cdn-cgi/handler/scheduled?cron=0+8+*+*+*`. Once `PAID_FROM` is set,
+the same run then sends the emails about paying, at most 20 a day ([deploy.md](../deploy.md), 7c).
 
 ## Migration guard
 
