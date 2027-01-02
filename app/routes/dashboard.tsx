@@ -20,8 +20,8 @@ import { listClients, listToReturn, utcToday } from "~/lib/ledger.server";
 import { loadedAhead } from "~/lib/page-views.server";
 import { clearSampleData, hasSampleData } from "~/lib/sample-data.server";
 import { log, serializeError } from "~/lib/log.server";
-import { createCheckoutSession, listPurchases } from "~/lib/payments.server";
-import { EXAMPLE_PRODUCT, findProduct, formatPrice, productName } from "~/lib/products";
+import { createCheckoutSession, hasPaidPurchase, listPurchases } from "~/lib/payments.server";
+import { EXAMPLE_PRODUCT, findProduct, formatPrice, FOUNDING_YEAR, productName } from "~/lib/products";
 import { site } from "~/lib/site";
 import { createStripe } from "~/lib/stripe.server";
 
@@ -50,6 +50,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   ]);
   return {
     user: { name: user.name, email: user.email },
+    foundingMember: await hasPaidPurchase(db, user.id, FOUNDING_YEAR.id),
     clients,
     sample,
     toReturn: {
@@ -131,6 +132,7 @@ type ClientSummary = Route.ComponentProps["loaderData"]["clients"][number];
 
 export default function Dashboard({ loaderData, actionData }: Route.ComponentProps) {
   const {
+    foundingMember,
     clients,
     sample,
     toReturn,
@@ -153,6 +155,12 @@ export default function Dashboard({ loaderData, actionData }: Route.ComponentPro
       <header className="flex flex-col gap-1">
         <h1 className="text-3xl font-semibold tracking-tight">Clients</h1>
         <p className="text-muted-foreground">What you bought for each client, what they kept and what goes back.</p>
+        {foundingMember ? (
+          <p className="max-w-prose text-sm text-muted-foreground">
+            <strong className="font-semibold text-foreground">You’re a founding member, thank you.</strong> Your 12
+            months start the day {site.name} becomes a paid app; it’s free until then.
+          </p>
+        ) : null}
       </header>
 
       {sample ? <SampleNotice /> : null}

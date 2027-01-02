@@ -3,10 +3,12 @@
  * The owner runs it in their own shell: it asks for the account's email address and Stripe's payment id (pi_...).
  *
  *   npm run purchase:grant -- --env preview       (or --env production, or --local)
+ *   npm run purchase:grant -- --env preview --move
  *   npm run purchase:grant -- --env preview --revoke
  *
- * Running it twice records one purchase. --revoke asks for the payment id only and marks that purchase refunded, for
- * good. What was typed goes to Wrangler in a temporary file, never on a command line or into a log.
+ * Running it twice records one purchase. --move asks for the wrong account, the right account and the payment id, and
+ * moves a payment recorded on the wrong one. --revoke asks for the payment id only and marks that purchase refunded,
+ * for good. What was typed goes to Wrangler in a temporary file, never on a command line or into a log.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -16,9 +18,11 @@ import { join, resolve } from "node:path";
 import { ask, wranglerTarget } from "./create-admin.ts";
 import {
   buildGrantSql,
+  buildMoveSql,
   buildRevokeSql,
   checkPaymentId,
   grantOutcome,
+  moveOutcome,
   READ_BACK_SQL,
   revokeOutcome,
   type Outcome,
@@ -26,26 +30,30 @@ import {
 } from "./lib/grant-sql.ts";
 import { isMain } from "./lib/is-main.ts";
 
-export function grantOptions(args: readonly string[]): { target: string[]; revoke: boolean } | null {
-  const rest = args.filter((arg) => arg !== "--revoke");
-  const target = args.length - rest.length > 1 ? null : wranglerTarget(rest);
-  return target && { target, revoke: rest.length < args.length };
+/** `--move` or `--revoke`, never both: with neither, a payment is recorded. */
+export function grantOptions(args: readonly string[]): { target: string[]; revoke: boolean; move?: true } | null {
+  const modes = args.filter((arg) => arg === "--revoke" || arg === "--move");
+  const target = modes.length > 1 ? null : wranglerTarget(args.filter((arg) => arg !== "--revoke" && arg !== "--move"));
+  return target && { target, revoke: modes[0] === "--revoke", ...(modes[0] === "--move" ? { move: true } : {}) };
 }
 
 /** Runs `wrangler <args>`. `capture` keeps its output from the terminal and returns it. */
 export type RunWrangler = (args: readonly string[], capture: boolean) => { status: number | null; stdout: string };
 
 type Request = { target: readonly string[]; paymentId: string; run: RunWrangler } & (
-  { revoke: false; email: string } | { revoke: true }
+  | { revoke: false; move?: false; email: string }
+  | { revoke: false; move: true; from: string; to: string }
+  | { revoke: true; move?: false }
 );
 
 /** Writes the change, then reads the database back: Wrangler doesn't say which rows a remote file changed. */
 export function recordPurchase(request: Request): Outcome {
   const { target, paymentId, run } = request;
   const now = Date.now();
-  const sql = request.revoke
-    ? buildRevokeSql({ paymentId, now })
-    : buildGrantSql({ email: request.email, paymentId, now });
+  let sql: string;
+  if (request.move) sql = buildMoveSql({ from: request.from, to: request.to, paymentId, now });
+  else if (request.revoke) sql = buildRevokeSql({ paymentId, now });
+  else sql = buildGrantSql({ email: request.email, paymentId, now });
   const execute = ["d1", "execute", "DB", ...target, "--config", "wrangler.jsonc"];
 
   const dir = mkdtempSync(join(tmpdir(), "grant-"));
@@ -64,6 +72,7 @@ export function recordPurchase(request: Request): Outcome {
   if (!rows) {
     throw new Error("The change was sent, but wrangler couldn't read the result. Run the same command again to check.");
   }
+  if (request.move) return moveOutcome(rows, { from: request.from, to: request.to, paymentId, now });
   return request.revoke ? revokeOutcome(rows, { paymentId }) : grantOutcome(rows, { email: request.email, paymentId });
 }
 
@@ -79,7 +88,7 @@ function parseRows(stdout: string): ReadBackRow[] | null {
 async function main(root: string, args: string[]): Promise<void> {
   const options = grantOptions(args);
   if (!options) {
-    throw new Error("Usage: npm run purchase:grant -- --env preview | --env production | --local [--revoke]");
+    throw new Error("Usage: npm run purchase:grant -- --env preview | --env production | --local [--move | --revoke]");
   }
   const wrangler = resolve(root, "node_modules/wrangler/bin/wrangler.js");
   if (!existsSync(wrangler)) throw new Error("Wrangler is not installed. Run npm install first.");
@@ -101,13 +110,23 @@ async function main(root: string, args: string[]): Promise<void> {
     return { status: result.status, stdout: result.stdout ?? "" };
   };
 
+  const askEmail = async (question: string) => {
+    const email = (await ask(question)).trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("That doesn't look like an email address.");
+    return email;
+  };
+
   let outcome: Outcome;
-  if (options.revoke) {
+  if (options.move) {
+    const from = await askEmail("The wrong account's email (where the payment is now): ");
+    const to = await askEmail("The right account's email: ");
+    const paymentId = checkPaymentId((await ask("Stripe payment id to move (pi_...): ")).trim());
+    outcome = recordPurchase({ target: options.target, revoke: false, move: true, from, to, paymentId, run });
+  } else if (options.revoke) {
     const paymentId = checkPaymentId((await ask("Stripe payment id to revoke (pi_...): ")).trim());
     outcome = recordPurchase({ target: options.target, revoke: true, paymentId, run });
   } else {
-    const email = (await ask("The account's email: ")).trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("That doesn't look like an email address.");
+    const email = await askEmail("The account's email: ");
     const paymentId = checkPaymentId((await ask("Stripe payment id (pi_...): ")).trim());
     outcome = recordPurchase({ target: options.target, revoke: false, email, paymentId, run });
   }

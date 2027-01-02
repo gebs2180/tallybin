@@ -274,6 +274,30 @@ describe("purchase:grant", () => {
       expect(grantOptions(args)).toBeNull();
   });
 
+  it("takes --move, but not with --revoke", () => {
+    expect(grantOptions(["--env", "preview", "--move"])).toEqual({
+      target: ["--remote", "--env", "preview"],
+      revoke: false,
+      move: true,
+    });
+    for (const args of [["--move"], ["--move", "--move", "--local"], ["--move", "--revoke", "--local"]])
+      expect(grantOptions(args)).toBeNull();
+  });
+
+  it("moves with both addresses in the temporary file only", () => {
+    const { calls, run } = fakeWrangler(readBack("paid"));
+    const from = "wrong-account@example.test";
+    const outcome = recordPurchase({ target: ["--local"], revoke: false, move: true, from, to: email, paymentId, run });
+    // The canned answer doesn't carry this run's time, so it reads as a payment that was already there.
+    expect(outcome).toMatchObject({ ok: false, result: "already-there" });
+    expect(calls).toHaveLength(2);
+    expect(calls[0]?.sql).toContain(from);
+    expect(calls[0]?.sql).toContain(email);
+    expect(existsSync(calls[0]?.file ?? "")).toBe(false);
+    for (const call of calls)
+      for (const typed of [from, email, paymentId]) expect(call.args.join(" ")).not.toContain(typed);
+  });
+
   it("puts what was typed in a temporary file only, and removes it", () => {
     const { calls, run } = fakeWrangler(readBack("paid"));
     const outcome = recordPurchase({ target: ["--local"], revoke: false, email, paymentId, run });
