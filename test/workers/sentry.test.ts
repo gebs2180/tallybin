@@ -72,6 +72,7 @@ describe("Sentry with a DSN", () => {
         httpBodies: [],
         urlQueryParams: false,
         databaseQueryData: false,
+        hostName: false,
         stackFrameVariables: false,
         frameContextLines: 0,
       },
