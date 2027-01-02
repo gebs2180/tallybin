@@ -221,6 +221,15 @@ describe("parseConfig", () => {
     }
   });
 
+  it("takes only true or false as FOUNDING_OFFER_CLOSING, false when it is missing", () => {
+    expect(parseConfig(local).foundingOfferClosing).toBe(false);
+    expect(parseConfig({ ...local, FOUNDING_OFFER_CLOSING: "false" }).foundingOfferClosing).toBe(false);
+    expect(parseConfig({ ...local, FOUNDING_OFFER_CLOSING: "true" }).foundingOfferClosing).toBe(true);
+    expect(problemsFor({ ...local, FOUNDING_OFFER_CLOSING: "yes" })).toEqual([
+      expect.stringContaining("FOUNDING_OFFER_CLOSING"),
+    ]);
+  });
+
   it("loadConfig parses each env object once", () => {
     const env = { ...local };
     expect(loadConfig(env)).toBe(loadConfig(env));

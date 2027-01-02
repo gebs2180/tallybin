@@ -6,11 +6,8 @@ import { expect, signIn, test } from "../fixtures.ts";
 import { FOUNDING_OFFER_URL, WEEK_OLD } from "../harness/env.ts";
 import { addClient, logPurchase } from "../ledger.ts";
 
-/** The offer closes at midnight Eastern at the end of January 31, 2027, and the server runs on the real clock. */
-const OVER = Date.now() >= Date.UTC(2027, 1, 1, 5);
-
 test("the founding offer shows after a real purchase, and only while a payment link is set", async ({ page, app }) => {
-  const offered = app === "founding" && !OVER;
+  const offered = app === "founding";
   const offer = page.getByRole("region", { name: "Founding year: $99, once" });
   const clients = page.getByRole("heading", { name: "Clients", level: 1 });
 
@@ -35,7 +32,12 @@ test("the founding offer shows after a real purchase, and only while a payment l
       return;
     }
     await expect(offer, "the offer").toBeVisible();
-    await expect(offer.getByText("After January 31 a year is $120.")).toBeVisible();
+    const closes = offer.getByText(/open to you until \w+ \d+, \d{4}, \d+:\d\d [AP]M Eastern\./);
+    await expect(closes, "the offer names this account's own closing time").toBeVisible();
+    await expect(offer.getByText("After that date a year is $120.")).toBeVisible();
+    const before = await closes.textContent();
+    await page.reload();
+    await expect(closes, "opening the page again doesn't move the closing time").toHaveText(before ?? "");
     await expect(offer.getByText("Pay with the email you use for Bowerkeep")).toBeVisible();
     await expect(
       offer.getByRole("link", { name: "Pay $99 on Stripe" }),

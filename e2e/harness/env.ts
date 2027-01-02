@@ -97,5 +97,6 @@ export function appVars(app: AppName): Record<string, string> {
     E2E_FAKE_ORIGIN: FAKES_ORIGIN,
     ...previewSwitches(),
     FOUNDING_OFFER_URL: app === "founding" ? FOUNDING_OFFER_URL : "",
+    FOUNDING_OFFER_CLOSING: "false",
   };
 }
