@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "../fixtures.ts";
+import { SEED_INVITE_CODE } from "../harness/env.ts";
 
 const REFUSED = "That invite code isn't valid any more. Ask the person who sent it for a new one.";
 
@@ -128,4 +129,33 @@ test("invite: the harness can seed an account in invite mode, for journeys that 
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { name: "Clients", level: 1 })).toBeVisible();
   await expect(page.getByRole("list", { name: "Active clients" })).toContainText("The Parkers (sample)");
+});
+
+test("invite: the password can be shown while typing, and a wrong address has a way out", async ({ page }) => {
+  const person = newPerson("Test Typist");
+  await page.goto(`/sign-up?invite=${SEED_INVITE_CODE}`);
+  const password = page.getByLabel("Password");
+  await page.getByLabel("Email").focus();
+  await page.keyboard.press("Tab");
+  await expect(password, "Tab from Email reaches the password first").toBeFocused();
+  await password.fill(person.password);
+  await expect(password).toHaveAttribute("type", "password");
+  await page.getByRole("button", { name: "Show password" }).click();
+  await expect(password).toHaveAttribute("type", "text");
+  await expect(password, "showing it keeps what was typed").toHaveValue(person.password);
+  await page.getByRole("button", { name: "Hide password" }).click();
+  await expect(password).toHaveAttribute("type", "password");
+
+  await page.getByRole("button", { name: "Show password" }).click();
+  await fillSignUp(page, person);
+  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+  await expect(page.getByText("Wrong address?")).toBeVisible();
+});
+
+test("invite: a refused sign-up hides a password that was shown", async ({ page }) => {
+  await page.goto("/sign-up?invite=abcdefghjkmnpqrstuvwxyz234");
+  await page.getByRole("button", { name: "Show password" }).click();
+  await fillSignUp(page, newPerson("Test Shown"));
+  await expect(page.getByText(REFUSED)).toBeVisible();
+  await expect(page.getByLabel("Password")).toHaveAttribute("type", "password");
 });
