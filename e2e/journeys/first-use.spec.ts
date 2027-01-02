@@ -16,7 +16,7 @@ test("first use: “Check your email” says where to open the link", async ({ p
   await page.getByLabel("Password").fill("a long enough test passphrase");
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
-  await expect(page.getByText("Open it on this phone, in this same browser")).toBeVisible();
+  await expect(page.getByText("Open it in this same browser")).toBeVisible();
 });
 
 test("first use: a receipt that is part kept, part returned is logged as two purchases", async ({ page, accounts }) => {
