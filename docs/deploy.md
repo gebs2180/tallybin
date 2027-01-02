@@ -273,7 +273,11 @@ Then sign in at `https://bowerkeep.autoshed.app/sign-in?redirectTo=%2Fadmin`.
 
 `FOUNDING_OFFER_URL` in `wrangler.jsonc` is the offer's Stripe payment link, and `""` turns the offer off. While it is
 set, the client list shows the offer to accounts that are at least 7 days old, have logged a real purchase and have no
-founding year, until the end of January 31, 2027 (Eastern). `/admin` counts those accounts whether it is on or off.
+founding year. Each account has 14 days from the moment the offer first appeared to it, and the card names its own
+closing time. That moment is stored once (`founding_offer` in the schema), so turning the offer off and on again doesn't
+restart anyone's days. `/admin` counts the accounts that qualify, whether the offer is on or off, and the offers open now.
+
+Before turning it on, the privacy page has to say this moment is stored (the wording is Zach's).
 
 A payment link's sale never reaches the app, so record each one by hand. The command asks for the account's email and
 the payment's id in Stripe (it starts with `pi_`), and neither is logged or put on a command line:

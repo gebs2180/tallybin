@@ -334,3 +334,18 @@ export const userActivity = sqliteTable(
   },
   (table) => [index("user_activity_last_active_day_idx").on(table.lastActiveDay)],
 );
+
+/**
+ * When the founding offer's card first appeared to each account (app/lib/founding-offer.server.ts). Its 14 days count
+ * from here, so the row is written once and never updated, and only deleted with the account.
+ */
+export const foundingOffer = sqliteTable("founding_offer", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID()),
+  userId: text("user_id")
+    .notNull()
+    .unique()
+    .references(() => user.id, { onDelete: "cascade" }),
+  firstShownAt: integer("first_shown_at", { mode: "timestamp_ms" }).notNull(),
+});
