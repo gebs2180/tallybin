@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 
 import { ownedBy } from "~/db/owned.server";
-import { client, clientPurchase, purchase, user } from "~/db/schema";
+import { client, clientPurchase, foundingOffer, purchase, user } from "~/db/schema";
 import * as account from "~/routes/account";
 import * as dashboard from "~/routes/dashboard";
 
@@ -53,6 +53,15 @@ it("confirms a paid founding year, with the offer switched on or off", async () 
     expect(page).toContain(MEMBER);
     expect(page).not.toContain("$99");
   }
+});
+
+it("still confirms once the account's 14 days for the offer are over", async () => {
+  const someone = await newAccount();
+  const firstShownAt = new Date(Date.now() - 15 * 24 * 60 * 60 * 1000);
+  await ownedBy(app.db, someone.id).insert(foundingOffer, { firstShownAt });
+  expect(await pageFor(someone.cookie)).not.toContain("$99");
+  await addRow(someone.id, "paid");
+  expect(await pageFor(someone.cookie)).toContain(MEMBER);
 });
 
 it.each(["pending", "refunded", "charged_back", "expired"] as const)(
